@@ -12,7 +12,7 @@ function ensureDataFile() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DATA_FILE)) {
-    const initial = { records: [], weeks: {}, notedWeeks: {}, sp: [], updatedAt: Date.now() };
+    const initial = { records: [], weeks: {}, notedWeeks: {}, sp: [], docControl: null, updatedAt: Date.now() };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf-8');
   }
 }
@@ -23,7 +23,7 @@ function readData() {
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
     return JSON.parse(raw);
   } catch (e) {
-    return { records: [], weeks: {}, notedWeeks: {}, sp: [], updatedAt: Date.now() };
+    return { records: [], weeks: {}, notedWeeks: {}, sp: [], docControl: null, updatedAt: Date.now() };
   }
 }
 
@@ -91,11 +91,21 @@ function mergeData(existing, incoming) {
   }
   const mergedSp = Array.from(spMap.values());
 
+  const exDc = existing.docControl || null;
+  const inDc = incoming.docControl || null;
+  let mergedDocControl = exDc || inDc;
+  if (exDc && inDc) {
+    const exTs = Number(exDc.updatedAt) || 0;
+    const inTs = Number(inDc.updatedAt) || 0;
+    mergedDocControl = inTs >= exTs ? inDc : exDc;
+  }
+
   return {
     records: mergedRecords,
     weeks: mergedWeeks,
     notedWeeks: mergedNoted,
     sp: mergedSp,
+    docControl: mergedDocControl,
     updatedAt: Date.now()
   };
 }
@@ -152,7 +162,8 @@ const server = http.createServer((req, res) => {
   }
 
   if (reqPath === '/api/clear' && req.method === 'POST') {
-    const emptyData = { records: [], weeks: {}, notedWeeks: {}, sp: [], updatedAt: Date.now() };
+    const existing = readData();
+    const emptyData = { records: [], weeks: {}, notedWeeks: {}, sp: [], docControl: existing.docControl || null, updatedAt: Date.now() };
     writeData(emptyData);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ success: true }));

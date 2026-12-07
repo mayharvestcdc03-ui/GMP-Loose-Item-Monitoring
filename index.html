@@ -14,7 +14,10 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:14p
 .sync-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;color:#fff;box-shadow:0 2px 5px rgba(0,0,0,.15);transition:all .2s ease}
 .running-clock-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;box-shadow:0 2px 5px rgba(0,0,0,.15)}
 .running-clock-badge .clock-icon{font-size:12px}
-.docbox{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.85);border-radius:6px;padding:6px 12px;box-shadow:0 2px 6px rgba(0,0,0,.15);flex:none}
+.docbox{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.85);border-radius:6px;padding:6px 12px;box-shadow:0 2px 6px rgba(0,0,0,.15);flex:none;cursor:pointer;transition:background .15s ease,transform .15s ease}
+.docbox:hover{background:rgba(255,255,255,.24)}
+.dc-preview-wrap{background:linear-gradient(120deg,#124d35,#218052);color:#fff;border-radius:10px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dc-live-pill{display:inline-block;padding:3px 9px;border-radius:999px;background:#e1f4e8;color:#17633d;font-size:11px;font-weight:700;letter-spacing:.3px}
 .doc-table{border-collapse:collapse;font-size:11px;color:#fff}
 .doc-table td{padding:2px 5px;border:none!important;background:transparent!important;color:#fff!important;white-space:nowrap}
 .doc-table .dt-lbl{opacity:.9;text-align:right;font-size:10.5px}
@@ -55,7 +58,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 </style>
 </head>
 <body>
-<header><div class="brand"><img id="mhcLogo" alt="May Harvest Corporation logo"><div><div class="co">MAY HARVEST CORPORATION</div><h1>GMP AND LOOSE ITEM CONTROL MONITORING</h1><p>Personnel entry inspection • Loose item declaration • Independent verification</p></div></div><div class="header-right"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><div class="sync-badge" id="syncBadge">🟢 Cloud Synced</div><div class="running-clock-badge" id="runningClockWrap"><span class="clock-icon">🕒</span><span id="runningClock">Loading date & time...</span></div></div><div class="docbox"><table class="doc-table"><tr><td class="dt-lbl">Document Code:</td><td class="dt-val">QAC001</td></tr><tr><td class="dt-lbl">Revision #:</td><td class="dt-val">03</td></tr><tr><td class="dt-lbl">Effectivity Date:</td><td class="dt-val">December 01, 2026</td></tr></table></div></div></header>
+<header><div class="brand"><img id="mhcLogo" alt="May Harvest Corporation logo"><div><div class="co">MAY HARVEST CORPORATION</div><h1>GMP AND LOOSE ITEM CONTROL MONITORING</h1><p>Personnel entry inspection • Loose item declaration • Independent verification</p></div></div><div class="header-right"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><div class="sync-badge" id="syncBadge">🟢 Cloud Synced</div><div class="running-clock-badge" id="runningClockWrap"><span class="clock-icon">🕒</span><span id="runningClock">Loading date & time...</span></div></div><div class="docbox" id="headerDocBox" title="Click to manage Document Control"><table class="doc-table"><tr><td class="dt-lbl">Document Code:</td><td class="dt-val" id="hdrDocCode">QAC001</td></tr><tr><td class="dt-lbl">Revision #:</td><td class="dt-val" id="hdrRevNo">03</td></tr><tr><td class="dt-lbl">Effectivity Date:</td><td class="dt-val" id="hdrEffDate">December 01, 2026</td></tr></table></div></div></header>
 <main>
 <div class="tabs no-print">
 <button class="tab active" data-tab="register">Personnel Registration</button>
@@ -68,6 +71,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <button class="tab" data-tab="weekly">Reviewed By (Weekly)</button>
 <button class="tab" data-tab="noted">Noted By (Weekly)</button>
 <button class="tab" data-tab="violators">GMP Violators</button>
+<button class="tab" data-tab="doccontrol">Document Control</button>
 </div>
 
 <section id="register" class="screen">
@@ -305,6 +309,60 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="actions no-print"><button onclick="window.print()">Print / Save as PDF</button><button class="secondary" id="exportViol">Download CSV</button></div>
 </div>
 </section>
+<section id="doccontrol" class="screen hidden">
+<div id="dcMsg" class="note hidden" style="font-weight:700;background:#e9f6ee;border-color:#2e8b57;color:#17633d"></div>
+<div class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<h2 style="margin:0">Document Control</h2>
+<span class="dc-live-pill">LIVE IN HEADER &amp; PRINTED REPORTS</span>
+</div>
+<p class="muted" style="margin-top:8px">Pamahalaan ang Document Code, Revision #, at Effectivity Date na naka-display sa header at sa lahat ng generated / printed reports. Kada may babaguhin o ire-revise, awtomatikong magre-reflect ito at maitatala sa Revision History.</p>
+<div id="dcTiles"></div>
+<div class="dc-preview-wrap">
+<div style="flex:1;min-width:220px">
+<div style="font-size:13px;font-weight:700;letter-spacing:.3px">Header Attachment Preview</div>
+<div id="dcPreviewHint" style="font-size:11.5px;opacity:.9">Currently active in header &amp; printed reports</div>
+<div id="dcLatestMeta" style="font-size:12px;margin-top:6px;opacity:.95"></div>
+</div>
+<div class="docbox" style="cursor:default">
+<table class="doc-table">
+<tr><td class="dt-lbl">Document Code:</td><td class="dt-val" id="dcPrevCode">QAC001</td></tr>
+<tr><td class="dt-lbl">Revision #:</td><td class="dt-val" id="dcPrevRev">03</td></tr>
+<tr><td class="dt-lbl">Effectivity Date:</td><td class="dt-val" id="dcPrevEff">December 01, 2026</td></tr>
+</table>
+</div>
+</div>
+</div>
+<div class="panel no-print">
+<h2>Issue New Revision / Update Document Control</h2>
+<div class="grid">
+<div class="field"><label>Document Code *</label><input id="dcCode" placeholder="e.g. QAC001"></div>
+<div class="field"><label>Revision # *</label><input id="dcRev" placeholder="e.g. 04"></div>
+<div class="field"><label>Effectivity Date *</label><input type="date" id="dcEffDate"></div>
+<div class="field"><label>Revision Date *</label><input type="date" id="dcRevDate"></div>
+<div class="field"><label>Revised / Approved By *</label><input id="dcApprovedBy" placeholder="e.g. QA Head / Document Controller"></div>
+<div class="field wide"><label>Description / Reason for Revision *</label><textarea id="dcReason" placeholder="Ilagay kung ano ang binago o ni-revise sa monitoring form / system..."></textarea></div>
+</div>
+<div class="actions">
+<button type="button" id="saveDocRevision">Save &amp; Apply Revision</button>
+<button type="button" class="secondary" id="suggestNextRev">Suggest Next Rev #</button>
+<button type="button" class="secondary" id="resetDocForm">Reset Form</button>
+</div>
+</div>
+<div class="panel">
+<h2>Revision History</h2>
+<div style="overflow:auto">
+<table>
+<thead><tr><th>Status</th><th>Rev #</th><th>Document Code</th><th>Revision Date</th><th>Effectivity Date</th><th>Description / Reason for Revision</th><th>Revised / Approved By</th><th>Recorded At</th><th class="no-print">Action</th></tr></thead>
+<tbody id="dcHistoryRows"></tbody>
+</table>
+</div>
+<div class="actions no-print">
+<button type="button" onclick="window.print()">Print / Save as PDF</button>
+<button type="button" class="secondary" id="exportDocHistory">Download Revision History (CSV)</button>
+</div>
+</div>
+</section>
 <section id="report" class="hidden">
 <div class="panel" id="reportContent"></div>
 <div class="actions no-print"><button onclick="window.print()">Print / Save as PDF</button><button class="secondary" id="backRecords">Back to Records</button></div>
@@ -338,6 +396,182 @@ const vBadge=r=>isV(r)?'<br><span class="vbadge">GMP VIOLATOR</span>':'';
 const fmt=d=>new Date(d).toLocaleString(),tIn=r=>r.timeIn||r.timestamp;
 function nowLocal(){let d=new Date();return ymd(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 let records=JSON.parse(localStorage.getItem('gmpLooseItemRecords')||'[]'),weeks=JSON.parse(localStorage.getItem('gmpWeeklyReviews')||'{}'),notedWeeks=JSON.parse(localStorage.getItem('gmpWeeklyNoted')||'{}'),currentReport=null,att=JSON.parse(localStorage.getItem('gmpAttendanceRecords')||'{}');
+const DEFAULT_DOC_CONTROL={
+  activeId:'baseline-03',
+  code:'QAC001',
+  rev:'03',
+  effDate:'2026-12-01',
+  revDate:'2026-12-01',
+  approvedBy:'Quality Assurance',
+  reason:'Initial controlled baseline',
+  updatedAt:0,
+  history:[{
+    id:'baseline-03',
+    code:'QAC001',
+    rev:'03',
+    revDate:'2026-12-01',
+    effDate:'2026-12-01',
+    reason:'Initial controlled baseline',
+    approvedBy:'Quality Assurance',
+    recordedAt:'2026-12-01T00:00:00.000Z'
+  }]
+};
+function normalizeDocControl(raw){
+  let d=raw&&typeof raw==='object'?raw:{};
+  let hist=Array.isArray(d.history)&&d.history.length?d.history.map(h=>({
+    id:String(h.id||'rev-'+Math.random().toString(36).slice(2,8)),
+    code:String(h.code||d.code||DEFAULT_DOC_CONTROL.code),
+    rev:String(h.rev||d.rev||DEFAULT_DOC_CONTROL.rev),
+    revDate:String(h.revDate||h.effDate||DEFAULT_DOC_CONTROL.revDate),
+    effDate:String(h.effDate||DEFAULT_DOC_CONTROL.effDate),
+    reason:String(h.reason||'—'),
+    approvedBy:String(h.approvedBy||'—'),
+    recordedAt:String(h.recordedAt||new Date().toISOString())
+  })):DEFAULT_DOC_CONTROL.history.map(h=>({...h}));
+  return{
+    activeId:String(d.activeId||hist[0].id),
+    code:String(d.code||hist[0].code||DEFAULT_DOC_CONTROL.code),
+    rev:String(d.rev||hist[0].rev||DEFAULT_DOC_CONTROL.rev),
+    effDate:String(d.effDate||hist[0].effDate||DEFAULT_DOC_CONTROL.effDate),
+    revDate:String(d.revDate||hist[0].revDate||d.effDate||DEFAULT_DOC_CONTROL.revDate),
+    approvedBy:String(d.approvedBy||hist[0].approvedBy||DEFAULT_DOC_CONTROL.approvedBy),
+    reason:String(d.reason||hist[0].reason||DEFAULT_DOC_CONTROL.reason),
+    updatedAt:Number(d.updatedAt)||0,
+    history:hist
+  };
+}
+function loadDocControl(){
+  try{
+    let raw=localStorage.getItem('gmpDocumentControl');
+    return raw?normalizeDocControl(JSON.parse(raw)):normalizeDocControl(null);
+  }catch(e){return normalizeDocControl(null);}
+}
+let docControl=loadDocControl();
+const DOC_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function formatDocDate(val){
+  let m=String(val||'').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m){
+    let mo=parseInt(m[2],10);
+    if(mo>=1&&mo<=12)return DOC_MONTHS[mo-1]+' '+m[3]+', '+m[1];
+  }
+  return val||'—';
+}
+function nextRevNumber(rev){
+  let m=String(rev||'').trim().match(/^(.*?)(\d+)$/);
+  if(!m)return '';
+  let next=String(parseInt(m[2],10)+1);
+  let width=Math.max(m[2].length,m[1]===''?2:m[2].length);
+  return m[1]+next.padStart(width,'0');
+}
+function docMetaLine(){
+  return 'Document Code: '+esc(docControl.code||'—')+' • Revision #: '+esc(docControl.rev||'—')+' • Effectivity Date: '+esc(formatDocDate(docControl.effDate));
+}
+function renderDocControlHeader(){
+  if($('hdrDocCode'))$('hdrDocCode').textContent=docControl.code||'—';
+  if($('hdrRevNo'))$('hdrRevNo').textContent=docControl.rev||'—';
+  if($('hdrEffDate'))$('hdrEffDate').textContent=formatDocDate(docControl.effDate);
+}
+function updateDocPreview(isDraft){
+  let code=isDraft&&$('dcCode')?($('dcCode').value.trim()||docControl.code):docControl.code;
+  let rev=isDraft&&$('dcRev')?($('dcRev').value.trim()||docControl.rev):docControl.rev;
+  let eff=isDraft&&$('dcEffDate')?($('dcEffDate').value||docControl.effDate):docControl.effDate;
+  if($('dcPrevCode'))$('dcPrevCode').textContent=code||'—';
+  if($('dcPrevRev'))$('dcPrevRev').textContent=rev||'—';
+  if($('dcPrevEff'))$('dcPrevEff').textContent=formatDocDate(eff);
+  if($('dcPreviewHint'))$('dcPreviewHint').textContent=isDraft?'Draft preview (not yet saved — click Save & Apply Revision to publish)':'Currently active in header & printed reports';
+}
+function prefillDocForm(){
+  if(!$('dcCode'))return;
+  $('dcCode').value=docControl.code||DEFAULT_DOC_CONTROL.code;
+  $('dcRev').value=nextRevNumber(docControl.rev)||docControl.rev||'01';
+  let today=ymd(new Date());
+  $('dcEffDate').value=today;
+  $('dcRevDate').value=today;
+  $('dcApprovedBy').value=localStorage.getItem('gmpLastDocApprover')||'';
+  $('dcReason').value='';
+  updateDocPreview(false);
+}
+function renderDocControl(){
+  renderDocControlHeader();
+  if($('dcTiles')){
+    $('dcTiles').innerHTML=tiles([
+      ['Document Code',esc(docControl.code||'—')],
+      ['Revision #',esc(docControl.rev||'—')],
+      ['Effectivity Date',esc(formatDocDate(docControl.effDate))],
+      ['Revision Date',esc(formatDocDate(docControl.revDate))],
+      ['Total Revisions',(docControl.history||[]).length]
+    ]);
+  }
+  if($('dcLatestMeta')){
+    $('dcLatestMeta').innerHTML='<b>Latest Revision Note:</b> '+esc(docControl.reason||'—')+' &nbsp;|&nbsp; <b>Approved By:</b> '+esc(docControl.approvedBy||'—');
+  }
+  let activeFocus=document.activeElement&&['dcCode','dcRev','dcEffDate'].includes(document.activeElement.id);
+  if(!activeFocus)updateDocPreview(false);
+  let hist=Array.isArray(docControl.history)?docControl.history:[];
+  let matchedFallback=false;
+  if($('dcHistoryRows')){
+    $('dcHistoryRows').innerHTML=hist.length?hist.map(h=>{
+      let isActive=docControl.activeId?h.id===docControl.activeId:(!matchedFallback&&h.code===docControl.code&&h.rev===docControl.rev&&h.effDate===docControl.effDate);
+      if(isActive)matchedFallback=true;
+      return `<tr style="${isActive?'background:#f4faf6':''}">
+        <td>${isActive?'<span class="status verified">Active</span>':'<span class="status pending" style="background:#edf5ef;color:#28533b">Archived</span>'}</td>
+        <td><b>${esc(h.rev)}</b></td>
+        <td>${esc(h.code)}</td>
+        <td>${esc(formatDocDate(h.revDate))}</td>
+        <td>${esc(formatDocDate(h.effDate))}</td>
+        <td style="white-space:pre-wrap">${esc(h.reason||'—')}</td>
+        <td>${esc(h.approvedBy||'—')}</td>
+        <td>${h.recordedAt?fmt(h.recordedAt):'—'}</td>
+        <td class="no-print" style="white-space:nowrap">
+          ${isActive?'':`<button type="button" class="small secondary" onclick="activateDocRevision('${esc(h.id)}')" style="margin-right:4px">Set Active</button>`}
+          <button type="button" class="small danger" onclick="deleteDocRevision('${esc(h.id)}')">Delete</button>
+        </td>
+      </tr>`;
+    }).join(''):'<tr><td colspan="9" class="muted">No revisions recorded yet.</td></tr>';
+  }
+}
+window.activateDocRevision=function(id){
+  let entry=(docControl.history||[]).find(h=>h.id===id);
+  if(!entry)return;
+  if(!confirm('Set Document Code '+entry.code+' (Revision #'+entry.rev+', Effective '+formatDocDate(entry.effDate)+') as the active document control in the header and reports?'))return;
+  docControl.activeId=entry.id;
+  docControl.code=entry.code;
+  docControl.rev=entry.rev;
+  docControl.effDate=entry.effDate;
+  docControl.revDate=entry.revDate;
+  docControl.approvedBy=entry.approvedBy;
+  docControl.reason=entry.reason;
+  docControl.updatedAt=Date.now();
+  save();
+  renderDocControlHeader();
+  renderDocControl();
+  prefillDocForm();
+};
+window.deleteDocRevision=function(id){
+  if(!docControl.history||docControl.history.length<=1){
+    alert('Hindi maaaring burahin ang nag-iisang revision record.');
+    return;
+  }
+  let entry=docControl.history.find(h=>h.id===id);
+  if(!entry)return;
+  if(!confirm('Burahin ang Revision #'+entry.rev+' ('+entry.code+') sa Revision History?'))return;
+  docControl.history=docControl.history.filter(h=>h.id!==id);
+  if(docControl.activeId===id){
+    let top=docControl.history[0];
+    docControl.activeId=top.id;
+    docControl.code=top.code;
+    docControl.rev=top.rev;
+    docControl.effDate=top.effDate;
+    docControl.revDate=top.revDate;
+    docControl.approvedBy=top.approvedBy;
+    docControl.reason=top.reason;
+  }
+  docControl.updatedAt=Date.now();
+  save();
+  renderDocControlHeader();
+  renderDocControl();
+  prefillDocForm();
+};
 records.forEach(r=>{if(r.status==='Verified - Entry Authorized')r.status='Allow Enter';else if(r.status==='Rejected - Entry Not Authorized')r.status='Not Permitted';else if(r.status==='Returned for Correction')r.status='Pending Verification';if(!r.agency)r.agency=r.dept||'—';if(r.agency==='Top Jinzi')r.agency='Top Jinzai';r.checks.forEach(c=>{if(c.ok===undefined)c.ok=c.checked&&c.result!=='Fail'})});
 $('gmpChecks').innerHTML=checks.map((c,i)=>`<label class="check"><input type="checkbox" id="g${i}"><span>${c}</span></label>`).join('');
 // Supabase Cloud Sync Configuration
@@ -374,6 +608,7 @@ function getFullPayload(){
     weeks: weeks || {},
     notedWeeks: notedWeeks || {},
     sp: window.SP || [],
+    docControl: docControl,
     updatedAt: Date.now()
   };
 }
@@ -383,6 +618,7 @@ function saveLocal(){
   localStorage.setItem('gmpLooseItemRecords', JSON.stringify(records));
   localStorage.setItem('gmpWeeklyReviews', JSON.stringify(weeks));
   localStorage.setItem('gmpWeeklyNoted', JSON.stringify(notedWeeks));
+  try { localStorage.setItem('gmpDocumentControl', JSON.stringify(docControl)); } catch(e) {}
 }
 
 let syncDebounce = null;
@@ -455,7 +691,7 @@ async function fetchServerData(){
           .select('data')
           .eq('room', 'gmp_loose_item')
           .single();
-        if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp)){
+        if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp || sRow.data.docControl)){
           cloudData = sRow.data;
         }
       } catch(e) {}
@@ -467,7 +703,7 @@ async function fetchServerData(){
         let r = await fetch('/api/data?t=' + Date.now());
         if(r.ok){
           let d = await r.json();
-          if(d && (d.records || d.weeks || d.sp)){
+          if(d && (d.records || d.weeks || d.sp || d.docControl)){
             cloudData = d;
           }
         }
@@ -518,6 +754,13 @@ function applyServerData(d, fromSync){
   if(!d||!Array.isArray(d.records))return;
   lastServerUpdated=d.updatedAt||Date.now();
   let localMissingOnServer = records.some(locR => !d.records.some(srvR => srvR.id === locR.id));
+  let srvDcTs = (d.docControl && Number(d.docControl.updatedAt)) || 0;
+  let locDcTs = Number(docControl.updatedAt) || 0;
+  let localDocNewer = locDcTs > srvDcTs;
+  if(d.docControl && srvDcTs > locDcTs){
+    docControl = normalizeDocControl(d.docControl);
+    renderDocControlHeader();
+  }
   records = mergeClientAndServer(d.records, records);
   if(d.weeks) weeks = { ...weeks, ...d.weeks };
   if(d.notedWeeks) notedWeeks = { ...notedWeeks, ...d.notedWeeks };
@@ -531,7 +774,7 @@ function applyServerData(d, fromSync){
   }
   saveLocal();
   renderActiveTab();
-  if(localMissingOnServer && !fromSync){
+  if((localMissingOnServer || localDocNewer) && !fromSync){
     syncToServer();
   }
 }
@@ -543,13 +786,14 @@ function renderActiveTab(){
   else if(currentTab==='attendance')renderAttendance();
   else if(currentTab==='daily')renderDaily();
   else if(currentTab==='monthly')renderMonthly();
+  else if(currentTab==='doccontrol')renderDocControl();
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance()}
+function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -842,10 +1086,10 @@ $('recordsRows').innerHTML=list.length?list.map(r=>{let w=wr(r),nt=nb(r);return 
 $('refreshRecords').onclick=renderRecords;$('filterStatus').onchange=renderRecords;$('searchRecords').oninput=renderRecords;
 window.logOut=id=>{let r=records.find(x=>x.id===id);if(!r)return;if(openBrk(r)){alert('This person is currently on break. Log Break In first before Time Out.');return}let t=prompt('Accounted loose items at Time Out (edit if different, or leave as is):',looseText(r));if(t===null)return;r.timeOutItems=t.trim();r.timeOut=new Date().toISOString();save();renderRecords()};
 window.viewReport=id=>{currentReport=records.find(r=>r.id===id);if(!currentReport)return;$('records').classList.add('hidden');$('report').classList.remove('hidden');$('reportContent').innerHTML=reportHtml(currentReport)};
-function reportHtml(r){let w=wr(r),nt=nb(r);return `<div style="text-align:center;border-bottom:2px solid #176b45;padding-bottom:12px">${repHead()}<h2>GMP AND LOOSE ITEM CONTROL MONITORING</h2><b>PERSONNEL ENTRY & LOOSE ITEM DECLARATION RECORD</b></div>${isV(r)?'<div class="vbanner">GMP VIOLATOR — '+esc(r.violation||'Not specified')+'</div>':''}<p><b>Registration Timestamp:</b> ${new Date(r.timestamp).toLocaleString()}<br><b>Time In:</b> ${fmt(tIn(r))}<br><b>Time Out:</b> ${r.timeOut?fmt(r.timeOut):'—'}<br><b>Break Out / Break In:</b> ${esc(brkText(r))}<br><b>Loose Items at Time Out:</b> ${esc(r.timeOut&&r.timeOutItems!==undefined?r.timeOutItems||'None':'—')}<br><b>Personnel:</b> ${esc(r.person)}<br><b>Company / Agency:</b> ${esc(r.agency)}<br><b>Area:</b> ${esc(r.area)}<br><b>Shift:</b> ${esc(r.shift||'—')}<br><b>Assigned Dress Code:</b> ${esc(r.dress)}</p><h3>GMP Personnel Entry Checklist</h3>${chkTable(r)}<h3>Loose Item Declaration</h3>${itemsHtml(r)}<p><b>GMP Remarks / Corrective Action:</b> ${esc(r.gmpRemarks||'—')}</p><p><b>Personnel Declaration:</b> ${esc(r.declaration)}</p><h3>Reviewer Verification</h3><p><b>Verified By:</b> ${esc(r.verifiedBy||'—')}<br><b>Position:</b> ${r.verifiedBy?ROLE:'—'}<br><b>Entry Decision:</b> ${esc(r.status)}${r.status==='Not Permitted'?'<br><b>Violation:</b> '+esc(r.violation||'—')+'<br><b>Remarks:</b> '+esc(r.remarks):''}</p><h3>Weekly Review</h3><p><b>Week Covered:</b> ${wkLabel(wk(r.timestamp))}<br><b>Reviewed By:</b> ${esc(w?.name||'Pending review')}${w?' ('+QA+')':''}<br><b>Noted By:</b> ${esc(nt?nt.name+(nt.dept?' ('+nt.dept+')':''):'Pending noted')}</p><div class="sigrow" style="margin-top:15px"><div><b>Verified By – Signature:</b><br>${r.verifierSig?`<img src="${r.verifierSig}">`:'<div class="sigblank"></div>'}<p class="muted">${esc(r.verifiedBy||'—')}${r.verifiedBy?' • '+ROLE:''}</p></div><div><b>Reviewed By – Signature:</b><br>${w?.signature?`<img src="${w.signature}">`:'<div class="sigblank"></div>'}<p class="muted">Electronic signature captured on screen during weekly review</p></div><div><b>Noted By – Signature:</b><br>${nt?.signature?`<img src="${nt.signature}">`:'<div class="sigblank"></div>'}<p class="muted">Electronic signature captured on screen during weekly noting</p></div></div><p style="margin-top:22px;font-size:11px;color:#555">Controlled record. Entry authorization is subject to site GMP requirements and applicable procedures.</p>`}
+function reportHtml(r){let w=wr(r),nt=nb(r);return `<div style="text-align:center;border-bottom:2px solid #176b45;padding-bottom:12px">${repHead()}<h2>GMP AND LOOSE ITEM CONTROL MONITORING</h2><b>PERSONNEL ENTRY & LOOSE ITEM DECLARATION RECORD</b><div class="muted" style="margin-top:4px;font-weight:700">${docMetaLine()}</div></div>${isV(r)?'<div class="vbanner">GMP VIOLATOR — '+esc(r.violation||'Not specified')+'</div>':''}<p><b>Registration Timestamp:</b> ${new Date(r.timestamp).toLocaleString()}<br><b>Time In:</b> ${fmt(tIn(r))}<br><b>Time Out:</b> ${r.timeOut?fmt(r.timeOut):'—'}<br><b>Break Out / Break In:</b> ${esc(brkText(r))}<br><b>Loose Items at Time Out:</b> ${esc(r.timeOut&&r.timeOutItems!==undefined?r.timeOutItems||'None':'—')}<br><b>Personnel:</b> ${esc(r.person)}<br><b>Company / Agency:</b> ${esc(r.agency)}<br><b>Area:</b> ${esc(r.area)}<br><b>Shift:</b> ${esc(r.shift||'—')}<br><b>Assigned Dress Code:</b> ${esc(r.dress)}</p><h3>GMP Personnel Entry Checklist</h3>${chkTable(r)}<h3>Loose Item Declaration</h3>${itemsHtml(r)}<p><b>GMP Remarks / Corrective Action:</b> ${esc(r.gmpRemarks||'—')}</p><p><b>Personnel Declaration:</b> ${esc(r.declaration)}</p><h3>Reviewer Verification</h3><p><b>Verified By:</b> ${esc(r.verifiedBy||'—')}<br><b>Position:</b> ${r.verifiedBy?ROLE:'—'}<br><b>Entry Decision:</b> ${esc(r.status)}${r.status==='Not Permitted'?'<br><b>Violation:</b> '+esc(r.violation||'—')+'<br><b>Remarks:</b> '+esc(r.remarks):''}</p><h3>Weekly Review</h3><p><b>Week Covered:</b> ${wkLabel(wk(r.timestamp))}<br><b>Reviewed By:</b> ${esc(w?.name||'Pending review')}${w?' ('+QA+')':''}<br><b>Noted By:</b> ${esc(nt?nt.name+(nt.dept?' ('+nt.dept+')':''):'Pending noted')}</p><div class="sigrow" style="margin-top:15px"><div><b>Verified By – Signature:</b><br>${r.verifierSig?`<img src="${r.verifierSig}">`:'<div class="sigblank"></div>'}<p class="muted">${esc(r.verifiedBy||'—')}${r.verifiedBy?' • '+ROLE:''}</p></div><div><b>Reviewed By – Signature:</b><br>${w?.signature?`<img src="${w.signature}">`:'<div class="sigblank"></div>'}<p class="muted">Electronic signature captured on screen during weekly review</p></div><div><b>Noted By – Signature:</b><br>${nt?.signature?`<img src="${nt.signature}">`:'<div class="sigblank"></div>'}<p class="muted">Electronic signature captured on screen during weekly noting</p></div></div><p style="margin-top:22px;font-size:11px;color:#555">Controlled record. Entry authorization is subject to site GMP requirements and applicable procedures.</p>`}
 $('backRecords').onclick=()=>showTab('records');
 function fullReportHtml(){let keys=[...new Set(shown().map(r=>wk(r.timestamp)))].sort().reverse();
-return `<div style="text-align:center;border-bottom:2px solid #176b45;padding-bottom:12px">${repHead()}<h2>GMP AND LOOSE ITEM CONTROL MONITORING</h2><b>CONSOLIDATED MONITORING REPORT</b><br><span class="muted">Generated: ${fmt(new Date())} • ${shown().length} record(s)</span></div>`+(keys.length?keys.map(k=>{let list=shown().filter(r=>wk(r.timestamp)===k).reverse(),w=weeks[k],nt=notedWeeks[k],a=list.filter(r=>r.status==='Allow Enter').length,n=list.filter(r=>r.status==='Not Permitted').length;return `<div style="margin-top:20px"><h3>Week: ${wkLabel(k)}</h3><p class="muted">${list.length} record(s) • Allow Enter: ${a} • Not Permitted: ${n} • Pending verification: ${list.length-a-n}</p>${weekTable(list)}<div class="sigrow">${verSigs(list)}<div><p><b>Reviewed By:</b> ${esc(w?.name||'Pending review')}${w?' ('+QA+')':''}</p>${w?.signature?`<img src="${w.signature}">`:''}</div><div><p><b>Noted By:</b> ${esc(nt?nt.name+(nt.dept?' ('+nt.dept+')':''):'Pending noted')}</p>${nt?.signature?`<img src="${nt.signature}">`:''}</div></div></div>`}).join(''):'<p>No records.</p>')}
+return `<div style="text-align:center;border-bottom:2px solid #176b45;padding-bottom:12px">${repHead()}<h2>GMP AND LOOSE ITEM CONTROL MONITORING</h2><b>CONSOLIDATED MONITORING REPORT</b><br><div class="muted" style="margin-top:4px;font-weight:700">${docMetaLine()}</div><span class="muted">Generated: ${fmt(new Date())} • ${shown().length} record(s)</span></div>`+(keys.length?keys.map(k=>{let list=shown().filter(r=>wk(r.timestamp)===k).reverse(),w=weeks[k],nt=notedWeeks[k],a=list.filter(r=>r.status==='Allow Enter').length,n=list.filter(r=>r.status==='Not Permitted').length;return `<div style="margin-top:20px"><h3>Week: ${wkLabel(k)}</h3><p class="muted">${list.length} record(s) • Allow Enter: ${a} • Not Permitted: ${n} • Pending verification: ${list.length-a-n}</p>${weekTable(list)}<div class="sigrow">${verSigs(list)}<div><p><b>Reviewed By:</b> ${esc(w?.name||'Pending review')}${w?' ('+QA+')':''}</p>${w?.signature?`<img src="${w.signature}">`:''}</div><div><p><b>Noted By:</b> ${esc(nt?nt.name+(nt.dept?' ('+nt.dept+')':''):'Pending noted')}</p>${nt?.signature?`<img src="${nt.signature}">`:''}</div></div></div>`}).join(''):'<p>No records.</p>')}
 $('clearAll').onclick=()=>{if(!records.length&&!Object.keys(weeks).length&&!Object.keys(notedWeeks).length){alert('There are no records to clear.');return}
 if(!confirm('This will permanently delete ALL records, weekly reviews, Noted By signatures, and the GMP Violators list on this browser. Download the CSV first if you need a backup. Continue?'))return;
 if((prompt('Type CLEAR to confirm.')||'').trim().toUpperCase()!=='CLEAR'){alert('Cancelled. Nothing was deleted.');return}
@@ -1097,7 +1341,7 @@ window.spRender=spRender;
 
 // Server Sync & Background Polling
 fetchServerData().then(()=>{
-  if(records.length>0)syncToServer();
+  if(records.length>0||(docControl&&docControl.updatedAt>0))syncToServer();
 });
 // Supabase Realtime Listener for instantaneous sync
 if(supabaseClient){
@@ -1118,6 +1362,64 @@ setInterval(fetchServerData,3500);
 function updateClock(){let el=$('runningClock');if(!el)return;let d=new Date(),optD={weekday:'short',year:'numeric',month:'short',day:'numeric'},optT={hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true};el.textContent=d.toLocaleDateString('en-US',optD)+' • '+d.toLocaleTimeString('en-US',optT)}
 setInterval(updateClock,1000);updateClock();
 
+if($('headerDocBox'))$('headerDocBox').onclick=()=>showTab('doccontrol');
+['dcCode','dcRev','dcEffDate'].forEach(id=>{if($(id))$(id).addEventListener('input',()=>updateDocPreview(true));});
+if($('suggestNextRev'))$('suggestNextRev').onclick=()=>{if($('dcRev'))$('dcRev').value=nextRevNumber(docControl.rev)||'01';updateDocPreview(true);};
+if($('resetDocForm'))$('resetDocForm').onclick=()=>prefillDocForm();
+if($('saveDocRevision'))$('saveDocRevision').onclick=()=>{
+  let code=($('dcCode')?.value||'').trim();
+  let rev=($('dcRev')?.value||'').trim();
+  let effDate=($('dcEffDate')?.value||'').trim();
+  let revDate=($('dcRevDate')?.value||'').trim();
+  let approvedBy=($('dcApprovedBy')?.value||'').trim();
+  let reason=($('dcReason')?.value||'').trim();
+  if(!code){alert('Please enter the Document Code.');$('dcCode')?.focus();return;}
+  if(!rev){alert('Please enter the Revision #.');$('dcRev')?.focus();return;}
+  if(!effDate){alert('Please select the Effectivity Date.');$('dcEffDate')?.focus();return;}
+  if(!revDate){alert('Please select the Revision Date.');$('dcRevDate')?.focus();return;}
+  if(!approvedBy){alert('Please enter who Revised / Approved this change.');$('dcApprovedBy')?.focus();return;}
+  if(!reason){alert('Please describe what was changed or revised.');$('dcReason')?.focus();return;}
+  try{localStorage.setItem('gmpLastDocApprover',approvedBy);}catch(e){}
+  let entry={
+    id:'rev-'+Date.now(),
+    code,
+    rev,
+    revDate,
+    effDate,
+    reason,
+    approvedBy,
+    recordedAt:new Date().toISOString()
+  };
+  docControl.activeId=entry.id;
+  docControl.code=code;
+  docControl.rev=rev;
+  docControl.effDate=effDate;
+  docControl.revDate=revDate;
+  docControl.approvedBy=approvedBy;
+  docControl.reason=reason;
+  docControl.updatedAt=Date.now();
+  docControl.history=[entry,...(docControl.history||[])];
+  save();
+  renderDocControlHeader();
+  renderDocControl();
+  prefillDocForm();
+  let m=$('dcMsg');
+  if(m){
+    m.textContent='Document Control updated: '+code+' • Revision #'+rev+' • Effective '+formatDocDate(effDate)+'. Reflected in header and all reports.';
+    m.classList.remove('hidden');
+    clearTimeout(window.dcT);
+    window.dcT=setTimeout(()=>m.classList.add('hidden'),8000);
+  }
+};
+if($('exportDocHistory'))$('exportDocHistory').onclick=()=>{
+  let rows=[['Status','Rev #','Document Code','Revision Date','Effectivity Date','Description / Reason for Revision','Revised / Approved By','Recorded At']];
+  (docControl.history||[]).forEach(h=>{
+    let isActive=h.id===docControl.activeId;
+    rows.push([isActive?'Active':'Archived',h.rev,h.code,formatDocDate(h.revDate),formatDocDate(h.effDate),h.reason||'',h.approvedBy||'',h.recordedAt?fmt(h.recordedAt):'']);
+  });
+  csvDl(rows,'GMP_Document_Control_Revision_History.csv');
+};
+renderDocControlHeader();
 $('mhcLogo').src=LOGO;$('agency').onchange=()=>{$('agencyOtherWrap').classList.toggle('hidden',$('agency').value!=='Others')};$('area').onchange=()=>{$('areaOtherWrap').classList.toggle('hidden',$('area').value!=='Others')};renderRecords();
 </script>
 </body></html>
