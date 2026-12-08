@@ -575,9 +575,10 @@ window.deleteDocRevision=function(id){
 records.forEach(r=>{if(r.status==='Verified - Entry Authorized')r.status='Allow Enter';else if(r.status==='Rejected - Entry Not Authorized')r.status='Not Permitted';else if(r.status==='Returned for Correction')r.status='Pending Verification';if(!r.agency)r.agency=r.dept||'—';if(r.agency==='Top Jinzi')r.agency='Top Jinzai';r.checks.forEach(c=>{if(c.ok===undefined)c.ok=c.checked&&c.result!=='Fail'})});
 $('gmpChecks').innerHTML=checks.map((c,i)=>`<label class="check"><input type="checkbox" id="g${i}"><span>${c}</span></label>`).join('');
 // Supabase Cloud Sync Configuration
-const SUPABASE_URL = 'https://svquyjpguhrmhzbgynsw.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_J6udCVSr_aA2_LYp5QcSGQ_hMFu_wMA';
+const SUPABASE_URL = 'https://yaelgjkwjsjjohlvcofc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_D40pVflnmVAWNWUGQdn9eg_B4HaWgvy';
 let supabaseClient = null;
+let lastServerUpdatedAt = '';
 try {
   if (window.supabase && window.supabase.createClient) {
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -641,12 +642,13 @@ async function syncToServer(){
     // 1. Save to Supabase Cloud DB (accessible across Render and Cloudflare)
     if(supabaseClient){
       try {
+        const nowIso = new Date().toISOString();
         const { error } = await supabaseClient.from('party_sync').upsert({
           room: 'gmp_loose_item',
           data: payload,
-          updated_at: new Date().toISOString()
+          updated_at: nowIso
         });
-        if(!error) cloudSaved = true;
+        if(!error){ cloudSaved = true; lastServerUpdatedAt = nowIso; }
       } catch(e) {
         console.warn('[MHC] Supabase sync error:', e);
       }
@@ -679,18 +681,30 @@ async function syncToServer(){
   }
 }
 
-async function fetchServerData(){
+async function fetchServerData(forceFull){
   try {
     let cloudData = null;
 
-    // 1. Pull from Supabase first
+    // 1. Pull from Supabase first (check ~50-byte updated_at before downloading full JSON)
     if(supabaseClient){
       try {
+        if(!forceFull && lastServerUpdatedAt){
+          const { data: meta, error: metaErr } = await supabaseClient
+            .from('party_sync')
+            .select('updated_at')
+            .eq('room', 'gmp_loose_item')
+            .maybeSingle();
+          if(!metaErr && meta && meta.updated_at === lastServerUpdatedAt){
+            setSyncBadge('synced', 'Cloud Synced');
+            return;
+          }
+        }
         const { data: sRow, error } = await supabaseClient
           .from('party_sync')
-          .select('data')
+          .select('data, updated_at')
           .eq('room', 'gmp_loose_item')
           .single();
+        if(!error && sRow && sRow.updated_at) lastServerUpdatedAt = sRow.updated_at;
         if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp || sRow.data.docControl)){
           cloudData = sRow.data;
         }
@@ -1350,6 +1364,7 @@ if(supabaseClient){
       .channel('realtime_gmp_loose_item')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'party_sync', filter: 'room=eq.gmp_loose_item' }, payload => {
         if(payload.new && payload.new.data){
+          if(payload.new.updated_at) lastServerUpdatedAt = payload.new.updated_at;
           applyServerData(payload.new.data, true);
         }
       })
@@ -1357,7 +1372,9 @@ if(supabaseClient){
   } catch(e) {}
 }
 
-setInterval(fetchServerData,3500);
+// Fallback poll: 60s, visible tab only, lightweight updated_at check (instant updates arrive via Realtime)
+setInterval(()=>{ if(!document.hidden) fetchServerData(false); },60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) fetchServerData(false); });
 
 function updateClock(){let el=$('runningClock');if(!el)return;let d=new Date(),optD={weekday:'short',year:'numeric',month:'short',day:'numeric'},optT={hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true};el.textContent=d.toLocaleDateString('en-US',optD)+' • '+d.toLocaleTimeString('en-US',optT)}
 setInterval(updateClock,1000);updateClock();
