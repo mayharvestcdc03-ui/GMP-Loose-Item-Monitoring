@@ -86,7 +86,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="field"><label>Area *</label><select id="area"><option value="">Select area</option><option>Basic-Hanging</option><option>Basic-Dirty</option><option>Basic-By product</option><option>Basic-Clean</option><option>Further</option><option>CCM</option><option>Blast-Layering</option><option>Blast-Harvesting</option><option>Warehouse</option><option>PLI</option><option>Engineering and Maintenance</option><option>Admin</option><option>SMFI</option><option>Others</option></select></div>
 <div class="field hidden" id="areaOtherWrap"><label>Specify Area *</label><input id="areaOther" placeholder="Type area"></div>
 <div class="field"><label>Shift *</label><select id="shift"><option value="">Select shift</option><option>Day Shift</option><option>Mid Shift</option><option>Night Shift</option></select></div>
-<div class="field"><label>Assigned Dress Code *</label><select id="dress"><option value="">Select assigned dress code</option><option>Production Uniform</option><option>Warehouse Uniform</option><option>Team Leader</option><option>PLI</option><option>Visitor / Contractor PPE</option><option>Other (specify in remarks)</option></select></div>
+<div class="field"><label>Assigned Dress Code *</label><select id="dress"><option value="">Select assigned dress code</option><option>Production Uniform</option><option>Warehouse Uniform</option><option>Team Leader</option><option>PLI</option><option>Blast Operation</option><option>Engineering and Maintenance</option><option>Visitor / Contractor PPE</option><option>Other (specify in remarks)</option></select></div>
 </div>
 <label class="check no-print" style="margin-top:12px"><input type="checkbox" id="rememberP" checked> Remember this name and company / agency for next time</label>
 <details id="spDetails" class="no-print" style="margin-top:10px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
@@ -1495,6 +1495,17 @@ function matchSelectOption(selectId, rawVal){
       'warehouse':'Warehouse Uniform',
       'tl':'Team Leader',
       'teamleader':'Team Leader',
+      'blast':'Blast Operation',
+      'blast op':'Blast Operation',
+      'blast ops':'Blast Operation',
+      'blast operation':'Blast Operation',
+      'e&m':'Engineering and Maintenance',
+      'em':'Engineering and Maintenance',
+      'eng':'Engineering and Maintenance',
+      'engineering':'Engineering and Maintenance',
+      'maintenance':'Engineering and Maintenance',
+      'engineering & maintenance':'Engineering and Maintenance',
+      'engineering and maintenance':'Engineering and Maintenance',
       'visitor':'Visitor / Contractor PPE',
       'contractor':'Visitor / Contractor PPE',
       'other':'Other (specify in remarks)'
