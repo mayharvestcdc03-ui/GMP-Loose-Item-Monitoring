@@ -12,7 +12,7 @@ function ensureDataFile() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DATA_FILE)) {
-    const initial = { records: [], weeks: {}, notedWeeks: {}, sp: [], docControl: null, updatedAt: Date.now() };
+    const initial = { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: [], sigsUpdatedAt: 0, docControl: null, updatedAt: Date.now() };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf-8');
   }
 }
@@ -23,7 +23,7 @@ function readData() {
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
     return JSON.parse(raw);
   } catch (e) {
-    return { records: [], weeks: {}, notedWeeks: {}, sp: [], docControl: null, updatedAt: Date.now() };
+    return { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: [], sigsUpdatedAt: 0, docControl: null, updatedAt: Date.now() };
   }
 }
 
@@ -100,11 +100,30 @@ function mergeData(existing, incoming) {
     mergedDocControl = inTs >= exTs ? inDc : exDc;
   }
 
+  const exSigTs = Number(existing.sigsUpdatedAt) || 0;
+  const inSigTs = Number(incoming.sigsUpdatedAt) || 0;
+  let mergedSigs = Array.isArray(existing.sigs) ? existing.sigs : [];
+  let mergedSigsTs = exSigTs;
+  if (Array.isArray(incoming.sigs)) {
+    if (inSigTs > exSigTs) {
+      mergedSigs = incoming.sigs;
+      mergedSigsTs = inSigTs;
+    } else if (inSigTs === 0 && exSigTs === 0 && incoming.sigs.length) {
+      const sigMap = new Map();
+      for (const s of [...mergedSigs, ...incoming.sigs]) {
+        if (s && s.name && s.signature) sigMap.set(String(s.name).trim().toLowerCase().replace(/\s+/g, ' '), s);
+      }
+      mergedSigs = Array.from(sigMap.values());
+    }
+  }
+
   return {
     records: mergedRecords,
     weeks: mergedWeeks,
     notedWeeks: mergedNoted,
     sp: mergedSp,
+    sigs: mergedSigs,
+    sigsUpdatedAt: mergedSigsTs,
     docControl: mergedDocControl,
     updatedAt: Date.now()
   };
@@ -163,7 +182,7 @@ const server = http.createServer((req, res) => {
 
   if (reqPath === '/api/clear' && req.method === 'POST') {
     const existing = readData();
-    const emptyData = { records: [], weeks: {}, notedWeeks: {}, sp: [], docControl: existing.docControl || null, updatedAt: Date.now() };
+    const emptyData = { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: existing.sigs || [], sigsUpdatedAt: existing.sigsUpdatedAt || 0, docControl: existing.docControl || null, updatedAt: Date.now() };
     writeData(emptyData);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ success: true }));

@@ -72,6 +72,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <button class="tab" data-tab="noted">Noted By (Weekly)</button>
 <button class="tab" data-tab="violators">GMP Violators</button>
 <button class="tab" data-tab="doccontrol">Document Control</button>
+<button class="tab" data-tab="signatures">✍️ Signature Registry</button>
 </div>
 
 <section id="register" class="screen">
@@ -139,7 +140,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
   <div class="grid" style="align-items:flex-end">
     <div class="field">
       <label>Pangalan ng Verifier / Reviewer *</label>
-      <input id="globalVerifierName" placeholder="I-type ang iyong pangalan" style="font-weight:700">
+      <input id="globalVerifierName" placeholder="I-type o piliin ang iyong pangalan" list="sigVerifierList" autocomplete="off" style="font-weight:700"><datalist id="sigVerifierList"></datalist><div id="verifierAutoSigBadge" class="muted" style="margin-top:4px;font-size:11.5px"></div>
     </div>
     <div class="field">
       <label>Position / Role</label>
@@ -196,7 +197,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="field"><label>Week Covered</label><input id="weekLabel" readonly></div>
 </div>
 <div id="weekSummary" style="margin-top:14px"></div>
-<div class="grid" style="margin-top:15px"><div class="field"><label>Reviewed By *</label><input id="weeklyName" placeholder="Type full name"></div><div class="field"><label>Position / Department</label><input value="Quality Assurance" readonly></div></div>
+<div class="grid" style="margin-top:15px"><div class="field"><label>Reviewed By *</label><input id="weeklyName" placeholder="Type or select full name" list="sigReviewerList" autocomplete="off"><datalist id="sigReviewerList"></datalist><div id="weeklyAutoSigBadge" class="muted" style="margin-top:4px;font-size:11.5px"></div></div><div class="field"><label>Position / Department</label><input value="Quality Assurance" readonly></div></div>
 <h3>Signature *</h3>
 <canvas id="signature" class="signature" aria-label="Draw signature"></canvas>
 <div class="signature-tools"><span class="muted">Sign on the screen using finger, mouse, or stylus.</span><button type="button" class="secondary small" id="clearSignature">Clear Signature</button></div>
@@ -213,7 +214,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="field"><label>Week Covered</label><input id="notedLabel" readonly></div>
 </div>
 <div id="notedSummary" style="margin-top:14px"></div>
-<div class="grid" style="margin-top:15px"><div class="field"><label>Noted By *</label><input id="notedName" placeholder="Type full name"></div><div class="field"><label>Position / Department</label><input id="notedDept" placeholder="e.g. Department Head"></div></div>
+<div class="grid" style="margin-top:15px"><div class="field"><label>Noted By *</label><input id="notedName" placeholder="Type or select full name" list="sigNotedList" autocomplete="off"><datalist id="sigNotedList"></datalist><div id="notedAutoSigBadge" class="muted" style="margin-top:4px;font-size:11.5px"></div></div><div class="field"><label>Position / Department</label><input id="notedDept" placeholder="e.g. Department Head"></div></div>
 <h3>Signature *</h3>
 <canvas id="signature2" class="signature" aria-label="Draw signature"></canvas>
 <div class="signature-tools"><span class="muted">Sign on the screen using finger, mouse, or stylus.</span><button type="button" class="secondary small" id="clearSignature2">Clear Signature</button></div>
@@ -379,6 +380,45 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <button type="button" onclick="window.print()">Print / Save as PDF</button>
 <button type="button" class="secondary" id="exportDocHistory">Download Revision History (CSV)</button>
 </div>
+</div>
+</section>
+<section id="signatures" class="screen hidden">
+<div id="sigRegMsg" class="note hidden" style="font-weight:700;background:#e9f6ee;border-color:#2e8b57;color:#17633d"></div>
+<div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <h2 style="margin:0">✍️ Signature Registry (Auto-Paste)</h2>
+    <span class="dc-live-pill">SYNCED ACROSS ALL DEVICES</span>
+  </div>
+  <p class="muted" style="margin-top:8px">I-register dito ang pirma ng mga <b>Verifier / Reviewer (Line Inspector)</b>, <b>Weekly Reviewed By (QA)</b>, at <b>Weekly Noted By (Dept Head)</b>. Kapag tinype o pinili nila ang pangalan nila habang nagmo-monitor, <b>awtomatiko nang magpi-paste</b> ang kanilang pirma.</p>
+  <input type="hidden" id="sigRegEditId">
+  <div class="grid" style="margin-top:12px">
+    <div class="field"><label>Full Name *</label><input id="sigRegName" placeholder="e.g. Dela Cruz, Juan" autocomplete="off"></div>
+    <div class="field"><label>Role / Assignment</label><select id="sigRegRole"><option value="all">All Roles</option><option value="verifier">Production Line Inspector (Verifier)</option><option value="reviewer">Quality Assurance (Weekly Reviewer)</option><option value="noted">Department Head / Noted By</option></select></div>
+    <div class="field"><label>Position / Department Label (optional)</label><input id="sigRegDept" placeholder="e.g. QA Head / Production Head"></div>
+  </div>
+  <div style="margin-top:14px">
+    <label style="display:block;font-weight:700;color:#274434;margin-bottom:6px">Draw Signature OR Upload Image *</label>
+    <canvas id="sigRegCanvas" class="signature" style="height:170px;max-width:560px" aria-label="Register signature pad"></canvas>
+    <div class="signature-tools" style="max-width:560px;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="file" id="sigRegFile" accept="image/*" style="display:none">
+        <button type="button" class="secondary small" id="btnUploadSigRegImg">📁 Upload Signature Image</button>
+        <button type="button" class="secondary small" id="btnClearSigRegPad">Clear Pad</button>
+      </div>
+      <span class="muted" id="sigRegPadHint">Draw gamit ang daliri, mouse, o stylus — o mag-upload ng malinaw na larawan.</span>
+    </div>
+  </div>
+  <div class="actions" style="margin-top:14px">
+    <button type="button" id="btnSaveSigReg">💾 Save / Register Signature</button>
+    <button type="button" class="secondary" id="btnResetSigReg">Clear Form</button>
+  </div>
+</div>
+<div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <h2 style="margin:0">Registered Signatures (<span id="sigRegCount">0</span>)</h2>
+    <input id="sigRegSearch" placeholder="Search name, role, or position..." style="max-width:300px">
+  </div>
+  <div id="sigRegList" style="margin-top:12px"></div>
 </div>
 </section>
 <section id="report" class="hidden">
@@ -649,6 +689,8 @@ function getFullPayload(){
     notedWeeks: notedWeeks || {},
     sp: window.SP || [],
     spUpdatedAt: Number(window.spUpdatedAt) || 0,
+    sigs: window.SIG_REG || [],
+    sigsUpdatedAt: Number(window.sigRegUpdatedAt) || 0,
     docControl: docControl,
     updatedAt: Date.now()
   };
@@ -745,7 +787,7 @@ async function fetchServerData(forceFull){
           .eq('room', 'gmp_loose_item')
           .single();
         if(!error && sRow && sRow.updated_at) lastServerUpdatedAt = sRow.updated_at;
-        if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp || sRow.data.docControl)){
+        if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp || sRow.data.sigs || sRow.data.docControl)){
           cloudData = sRow.data;
         }
       } catch(e) {}
@@ -757,7 +799,7 @@ async function fetchServerData(forceFull){
         let r = await fetch('/api/data?t=' + Date.now());
         if(r.ok){
           let d = await r.json();
-          if(d && (d.records || d.weeks || d.sp || d.docControl)){
+          if(d && (d.records || d.weeks || d.sp || d.sigs || d.docControl)){
             cloudData = d;
           }
         }
@@ -857,9 +899,28 @@ function applyServerData(d, fromSync){
       window.spRender && window.spRender();
     }
   }
+  let srvSigTs = Number(d.sigsUpdatedAt) || 0;
+  let locSigTs = Number(window.sigRegUpdatedAt) || 0;
+  let localSigNewer = locSigTs > srvSigTs;
+  if(Array.isArray(d.sigs) && window.SIG_REG){
+    if(srvSigTs > locSigTs){
+      const nextSigs = d.sigs.filter(s => s && s.name && s.signature);
+      window.SIG_REG.splice(0, window.SIG_REG.length, ...nextSigs);
+      window.sigRegUpdatedAt = srvSigTs;
+      window.sigRegSaveLocal && window.sigRegSaveLocal();
+      window.sigRegRefreshUi && window.sigRegRefreshUi();
+    } else if(srvSigTs === 0 && locSigTs === 0 && d.sigs.length){
+      const sigMap = new Map();
+      const sKey = s => String(s && s.name || '').trim().toLowerCase().replace(/\s+/g,' ');
+      [...window.SIG_REG, ...d.sigs].forEach(s => { if(s && s.name && s.signature) sigMap.set(sKey(s), s); });
+      window.SIG_REG.splice(0, window.SIG_REG.length, ...Array.from(sigMap.values()));
+      window.sigRegSaveLocal && window.sigRegSaveLocal();
+      window.sigRegRefreshUi && window.sigRegRefreshUi();
+    }
+  }
   saveLocal();
   renderActiveTab();
-  if((localMissingOnServer || localDocNewer || localSpNewer) && !fromSync){
+  if((localMissingOnServer || localDocNewer || localSpNewer || localSigNewer) && !fromSync){
     syncToServer();
   }
 }
@@ -872,13 +933,14 @@ function renderActiveTab(){
   else if(currentTab==='daily')renderDaily();
   else if(currentTab==='monthly')renderMonthly();
   else if(currentTab==='doccontrol')renderDocControl();
+  else if(currentTab==='signatures')window.sigRegRefreshUi&&window.sigRegRefreshUi();
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}}
+function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -934,7 +996,7 @@ window.quickApprove=function(id){
   r.status='Allow Enter';
   r.verifiedBy=vb;
   r.verifierRole=ROLE;
-  r.verifierSig=window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'';
+  r.verifierSig=typeof window.resolveVerifierSig==='function'?window.resolveVerifierSig(vb):(window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'');
   r.decidedAt=new Date().toISOString();
   r.remarks='';
   r.violation='';
@@ -954,7 +1016,7 @@ window.batchApproveAllPending=function(){
 
   if(!confirm('Kumpirmahin: Aprubahan ang LAHAT ng '+pending.length+' pending personnel (Allow Enter)?'))return;
 
-  let sig=window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'';
+  let sig=typeof window.resolveVerifierSig==='function'?window.resolveVerifierSig(vb):(window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'');
   let nowIso=new Date().toISOString();
   pending.forEach(r=>{
     r.status='Allow Enter';
@@ -996,7 +1058,7 @@ window.quickReject=function(id){
   r.remarks=remarks.trim()||'Not permitted';
   r.verifiedBy=vb;
   r.verifierRole=ROLE;
-  r.verifierSig=window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'';
+  r.verifierSig=typeof window.resolveVerifierSig==='function'?window.resolveVerifierSig(vb):(window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'');
   r.decidedAt=new Date().toISOString();
 
   save();
@@ -1021,12 +1083,13 @@ window.closeDeclModal=function(){
 
 function refreshReview(){
   let vInput=$('globalVerifierName');
-  if(vInput&&!vInput.value){
-    vInput.value=localStorage.getItem('gmpLastVerifier')||'';
-    vInput.oninput=()=>localStorage.setItem('gmpLastVerifier',vInput.value.trim());
+  if(vInput){
+    if(!vInput.value)vInput.value=localStorage.getItem('gmpLastVerifier')||'';
+    vInput.oninput=()=>{localStorage.setItem('gmpLastVerifier',vInput.value.trim());window.syncVerifierAutoSig&&window.syncVerifierAutoSig();};
+    vInput.onchange=()=>{localStorage.setItem('gmpLastVerifier',vInput.value.trim());window.syncVerifierAutoSig&&window.syncVerifierAutoSig();};
   }
-
   initShiftSig();
+  window.syncVerifierAutoSig&&window.syncVerifierAutoSig();
 
   let p=records.filter(r=>r.status==='Pending Verification');
   $('pendingList').innerHTML=p.length?`<div style="overflow:auto"><table><thead><tr><th style="width:36px;text-align:center">#</th><th>Pangalan (Personnel)</th><th>Kumpanya / Agency</th><th>Area & Shift</th><th>Oras (Time In)</th><th>GMP Checklist</th><th>Loose Items</th><th style="text-align:center">Deklarasyon</th><th class="no-print" style="text-align:center">Aksyon (Decision)</th></tr></thead><tbody>${p.map((r,n)=>{
@@ -1123,9 +1186,9 @@ function looseText(r){return r.looseItems!==undefined?r.looseItems:(r.items||[])
 function looseDetail(r){return Array.isArray(r.looseItemList)&&r.looseItemList.length?r.looseItemList.map(i=>`${i.item} x${i.qty} — Condition: ${i.condition||'—'} | Disposition/Control: ${i.disposition||'—'}`).join('\n'):looseText(r)}
 function itemsHtml(r){if(Array.isArray(r.looseItemList)&&r.looseItemList.length)return `<table><tr><th>#</th><th>Item</th><th>Qty</th><th>Item Condition</th><th>Disposition / Control</th></tr>${r.looseItemList.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.item)}</td><td>${esc(i.qty)}</td><td>${esc(i.condition||'—')}</td><td>${esc(i.disposition||'—')}</td></tr>`).join('')}</table>`;let t=looseText(r);return t?`<p style="white-space:pre-wrap">${esc(t)}</p>`:'<p>No loose items declared.</p>'}
 const canvas=$('signature'),ctx=canvas.getContext('2d');let drawing=false,hasSig=false;
-function clearSig(){let d=window.devicePixelRatio||1;canvas.width=canvas.clientWidth*d;canvas.height=canvas.clientHeight*d;ctx.setTransform(d,0,0,d,0,0);ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#163d2b';hasSig=false}
+function clearSig(){let d=window.devicePixelRatio||1;canvas.width=canvas.clientWidth*d;canvas.height=canvas.clientHeight*d;ctx.setTransform(d,0,0,d,0,0);ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#163d2b';hasSig=false;window.weeklyAutoSig='';if($('weeklyAutoSigBadge'))$('weeklyAutoSigBadge').innerHTML='';}
 function point(e){let r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
-canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);let p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+.1,p.y);ctx.stroke();hasSig=true});
+canvas.addEventListener('pointerdown',e=>{window.weeklyAutoSig='';if($('weeklyAutoSigBadge'))$('weeklyAutoSigBadge').innerHTML='';drawing=true;canvas.setPointerCapture(e.pointerId);let p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+.1,p.y);ctx.stroke();hasSig=true});
 canvas.addEventListener('pointermove',e=>{if(!drawing)return;let p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke()});
 ['pointerup','pointercancel'].forEach(ev=>canvas.addEventListener(ev,()=>{drawing=false}));
 $('clearSignature').onclick=clearSig;
@@ -1145,11 +1208,11 @@ if(!list.length){alert('No registrations in this week.');return}
 if(list.some(r=>r.status==='Pending Verification')){alert('Complete the entry decision for all registrations in this week first.');return}
 if(!name){alert('Type the reviewer name.');$('weeklyName').focus();return}
 if(!hasSig){alert('Please sign in the signature box.');return}
-if(notedWeeks[k]&&!confirm('This week was already noted by '+notedWeeks[k].name+'. Replacing the review removes that Noted By, and it must be signed again. Continue?'))return;delete notedWeeks[k];weeks[k]={name,signedAt:new Date().toISOString(),signature:canvas.toDataURL()};save();alert('Weekly review saved and recorded.');showTab('records')};
+if(notedWeeks[k]&&!confirm('This week was already noted by '+notedWeeks[k].name+'. Replacing the review removes that Noted By, and it must be signed again. Continue?'))return;delete notedWeeks[k];weeks[k]={name,signedAt:new Date().toISOString(),signature:window.weeklyAutoSig||canvas.toDataURL()};save();alert('Weekly review saved and recorded.');showTab('records')};
 const canvas2=$('signature2'),ctx2=canvas2.getContext('2d');let drawing2=false,hasSig2=false;
-function clearSig2(){let d=window.devicePixelRatio||1;canvas2.width=canvas2.clientWidth*d;canvas2.height=canvas2.clientHeight*d;ctx2.setTransform(d,0,0,d,0,0);ctx2.lineWidth=2;ctx2.lineCap='round';ctx2.lineJoin='round';ctx2.strokeStyle='#163d2b';hasSig2=false}
+function clearSig2(){let d=window.devicePixelRatio||1;canvas2.width=canvas2.clientWidth*d;canvas2.height=canvas2.clientHeight*d;ctx2.setTransform(d,0,0,d,0,0);ctx2.lineWidth=2;ctx2.lineCap='round';ctx2.lineJoin='round';ctx2.strokeStyle='#163d2b';hasSig2=false;window.notedAutoSig='';if($('notedAutoSigBadge'))$('notedAutoSigBadge').innerHTML='';}
 function point2(e){let r=canvas2.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
-canvas2.addEventListener('pointerdown',e=>{drawing2=true;canvas2.setPointerCapture(e.pointerId);let p=point2(e);ctx2.beginPath();ctx2.moveTo(p.x,p.y);ctx2.lineTo(p.x+.1,p.y);ctx2.stroke();hasSig2=true});
+canvas2.addEventListener('pointerdown',e=>{window.notedAutoSig='';if($('notedAutoSigBadge'))$('notedAutoSigBadge').innerHTML='';drawing2=true;canvas2.setPointerCapture(e.pointerId);let p=point2(e);ctx2.beginPath();ctx2.moveTo(p.x,p.y);ctx2.lineTo(p.x+.1,p.y);ctx2.stroke();hasSig2=true});
 canvas2.addEventListener('pointermove',e=>{if(!drawing2)return;let p=point2(e);ctx2.lineTo(p.x,p.y);ctx2.stroke()});
 ['pointerup','pointercancel'].forEach(ev=>canvas2.addEventListener(ev,()=>{drawing2=false}));
 $('clearSignature2').onclick=clearSig2;
@@ -1164,7 +1227,7 @@ if(!weeks[k]){alert('This week has no Reviewed By yet. Complete Reviewed By (Wee
 if(!name){alert('Type the Noted By name.');$('notedName').focus();return}
 if(name.toLowerCase()===weeks[k].name.trim().toLowerCase()){alert('Noted By must be a different person from the Reviewed By.');$('notedName').focus();return}
 if(!hasSig2){alert('Please sign in the signature box.');return}
-notedWeeks[k]={name,dept:$('notedDept').value.trim(),signedAt:new Date().toISOString(),signature:canvas2.toDataURL()};save();alert('Noted By saved and recorded.');showTab('records')};
+notedWeeks[k]={name,dept:$('notedDept').value.trim(),signedAt:new Date().toISOString(),signature:window.notedAutoSig||canvas2.toDataURL()};save();alert('Noted By saved and recorded.');showTab('records')};
 function renderRecords(){let q=$('searchRecords').value.toLowerCase(),f=$('filterStatus').value;
 let list=shown().filter(r=>(f==='All'||r.status===f||(f==='Pending Weekly Review'&&r.status!=='Pending Verification'&&!wr(r))||(f==='Pending Noted By'&&wr(r)&&!nb(r)))&&`${r.person} ${r.agency} ${r.area}`.toLowerCase().includes(q));
 $('recordsRows').innerHTML=list.length?list.map(r=>{let w=wr(r),nt=nb(r);return `<tr class="${isV(r)?'viol-row':''}"><td>${new Date(r.timestamp).toLocaleString()}</td><td>${esc(r.person)}${vBadge(r)}</td><td>${esc(r.agency)}<br>${esc(r.area)}${shf(r)}</td><td><span style="white-space:pre-wrap">${esc(looseDetail(r)||'None')}</span></td><td>In: ${fmt(tIn(r))}${brkLines(r)}<br>Out: ${r.timeOut?fmt(r.timeOut):r.status==='Allow Enter'?`<button class="small no-print" onclick="logOut('${r.id}')">Log Time Out</button>`:'—'}</td><td><span class="status ${r.status==='Allow Enter'?'verified':r.status==='Not Permitted'?'rejected':'pending'}">${esc(r.status)}</span>${r.violation?`<br><span style="color:#b42318;font-size:12px"><b>Violation: ${esc(r.violation)}</b></span>`:''}${r.remarks?`<br><span class="muted">${esc(r.remarks)}</span>`:''}${r.verifiedBy?'<br>'+verHtml(r):''}</td><td>${w?esc(w.name)+'<br><span class="muted">'+QA+'<br>'+wkLabel(wk(r.timestamp))+'</span>':r.status==='Pending Verification'?'—':'<span class="status pending">Pending review</span>'}</td><td>${nt?esc(nt.name)+(nt.dept?'<br><span class="muted">'+esc(nt.dept)+'</span>':''):(w?'<span class="status pending">Pending noted</span>':'—')}</td><td class="no-print"><button class="small" onclick="viewReport('${r.id}')">View / PDF</button></td></tr>`}).join(''):'<tr><td colspan="9" class="muted">No records found.</td></tr>'}
@@ -1995,6 +2058,358 @@ if($('exportDocHistory'))$('exportDocHistory').onclick=()=>{
   });
   csvDl(rows,'GMP_Document_Control_Revision_History.csv');
 };
+
+/* ===== Signature Registry & Auto-Paste (Cloud Synced) ===== */
+let SIG_REG=[];
+try{SIG_REG=JSON.parse(localStorage.getItem('gmpSignatureRegistry')||'[]');}catch(e){}
+if(!Array.isArray(SIG_REG))SIG_REG=[];
+let sigRegUpdatedAt=Number(localStorage.getItem('gmpSignatureRegistryUpdatedAt')||0)||0;
+window.SIG_REG=SIG_REG;
+window.sigRegUpdatedAt=sigRegUpdatedAt;
+
+const SIG_ROLE_LABEL={
+  all:'All Roles',
+  verifier:'Verifier (Line Inspector)',
+  reviewer:'Weekly Reviewer (QA)',
+  noted:'Noted By (Dept Head)'
+};
+function normSigName(n){
+  return String(n||'').trim().toLowerCase().replace(/[.,]/g,'').replace(/\s+/g,' ');
+}
+function flipSigName(n){
+  const parts=String(n||'').split(',');
+  if(parts.length===2){
+    return normSigName(parts[1]+' '+parts[0]);
+  }
+  return '';
+}
+function findRegisteredSig(name, roleFilter){
+  const q=normSigName(name);
+  if(!q)return null;
+  const pool=roleFilter?SIG_REG.filter(s=>s&&(s.role==='all'||!s.role||s.role===roleFilter)):SIG_REG;
+  const list=pool.length?pool:SIG_REG;
+  const check=s=>{
+    const sn=normSigName(s.name);
+    if(sn===q)return true;
+    const sf=flipSigName(s.name);
+    if(sf&&sf===q)return true;
+    const qf=flipSigName(name);
+    if(qf&&sn===qf)return true;
+    return false;
+  };
+  return list.find(check)||SIG_REG.find(check)||null;
+}
+window.findRegisteredSig=findRegisteredSig;
+
+function sigRegSaveLocal(){
+  try{localStorage.setItem('gmpSignatureRegistry',JSON.stringify(SIG_REG));}catch(e){}
+  try{localStorage.setItem('gmpSignatureRegistryUpdatedAt',String(Number(window.sigRegUpdatedAt)||0));}catch(e){}
+}
+function sigRegSave(bumpTs=true){
+  if(bumpTs)window.sigRegUpdatedAt=Date.now();
+  sigRegSaveLocal();
+  syncToServer();
+}
+window.sigRegSaveLocal=sigRegSaveLocal;
+
+function drawDataUrlOnCanvas(canvasEl, dataUrl){
+  if(!canvasEl||!dataUrl)return;
+  const w=canvasEl.clientWidth, h=canvasEl.clientHeight;
+  if(!w||!h)return;
+  const d=window.devicePixelRatio||1;
+  canvasEl.width=w*d;
+  canvasEl.height=h*d;
+  const c=canvasEl.getContext('2d');
+  c.setTransform(d,0,0,d,0,0);
+  c.clearRect(0,0,w,h);
+  const img=new Image();
+  img.onload=()=>{
+    const scale=Math.min((w-8)/img.width,(h-8)/img.height,1);
+    const dw=img.width*scale, dh=img.height*scale;
+    c.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
+  };
+  img.src=dataUrl;
+}
+
+function autoSigBadgeHtml(match){
+  if(!match||!match.signature)return '';
+  return '<span style="color:#17633d;font-weight:700">✔ Registered signature auto-loaded</span>' +
+    '<img src="'+match.signature+'" alt="sig" style="height:28px;max-width:110px;object-fit:contain;vertical-align:middle;border:1px solid #cfe3d5;border-radius:4px;background:#fff;padding:2px;margin-left:6px">';
+}
+
+function resolveVerifierSig(name){
+  const match=findRegisteredSig(name,'verifier');
+  if(match&&match.signature)return match.signature;
+  return window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'';
+}
+window.resolveVerifierSig=resolveVerifierSig;
+
+function syncVerifierAutoSig(){
+  const inp=$('globalVerifierName');
+  const badge=$('verifierAutoSigBadge');
+  const name=(inp?inp.value.trim():'')||localStorage.getItem('gmpLastVerifier')||'';
+  const match=findRegisteredSig(name,'verifier');
+  if(match&&match.signature){
+    window.shiftVerifierSig=match.signature;
+    if(badge)badge.innerHTML=autoSigBadgeHtml(match);
+    if($('shiftSigStatus'))$('shiftSigStatus').textContent='✔ Auto-loaded from Signature Registry ('+match.name+')';
+    if($('shiftVerifierCanvas'))drawDataUrlOnCanvas($('shiftVerifierCanvas'),match.signature);
+  }else{
+    if(badge)badge.innerHTML='';
+  }
+}
+window.syncVerifierAutoSig=syncVerifierAutoSig;
+
+if($('shiftSigDetails')){
+  $('shiftSigDetails').addEventListener('toggle',()=>{
+    if($('shiftSigDetails').open){
+      setTimeout(()=>{
+        const cv=$('shiftVerifierCanvas');
+        if(cv&&cv.dataset.init){
+          const d=window.devicePixelRatio||1;
+          if(cv.width===0&&cv.clientWidth>0){
+            cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d;
+            const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.lineWidth=2;c.lineCap='round';c.lineJoin='round';c.strokeStyle='#163d2b';
+          }
+        }
+        syncVerifierAutoSig();
+        const curSig=window.shiftVerifierSig||localStorage.getItem('gmpShiftVerifierSig')||'';
+        if(curSig&&cv)drawDataUrlOnCanvas(cv,curSig);
+      },50);
+    }
+  });
+}
+
+function syncWeeklyAutoSig(){
+  const name=$('weeklyName')?$('weeklyName').value.trim():'';
+  const badge=$('weeklyAutoSigBadge');
+  const match=findRegisteredSig(name,'reviewer');
+  if(match&&match.signature){
+    window.weeklyAutoSig=match.signature;
+    hasSig=true;
+    if(badge)badge.innerHTML=autoSigBadgeHtml(match);
+    if(canvas)drawDataUrlOnCanvas(canvas,match.signature);
+  }else{
+    window.weeklyAutoSig='';
+    if(badge)badge.innerHTML='';
+  }
+}
+if($('weeklyName')){
+  $('weeklyName').addEventListener('input',syncWeeklyAutoSig);
+  $('weeklyName').addEventListener('change',syncWeeklyAutoSig);
+}
+
+function syncNotedAutoSig(){
+  const name=$('notedName')?$('notedName').value.trim():'';
+  const badge=$('notedAutoSigBadge');
+  const match=findRegisteredSig(name,'noted');
+  if(match&&match.signature){
+    window.notedAutoSig=match.signature;
+    hasSig2=true;
+    if(badge)badge.innerHTML=autoSigBadgeHtml(match);
+    if(canvas2)drawDataUrlOnCanvas(canvas2,match.signature);
+    if($('notedDept')&&!$('notedDept').value.trim()&&match.dept)$('notedDept').value=match.dept;
+  }else{
+    window.notedAutoSig='';
+    if(badge)badge.innerHTML='';
+  }
+}
+if($('notedName')){
+  $('notedName').addEventListener('input',syncNotedAutoSig);
+  $('notedName').addEventListener('change',syncNotedAutoSig);
+}
+
+function refreshSigDatalists(){
+  const makeOpts=role=>SIG_REG.filter(s=>s&&(s.role==='all'||!s.role||s.role===role)).map(s=>'<option value="'+esc(s.name)+'" label="'+esc(s.dept||SIG_ROLE_LABEL[s.role]||'Registered')+'"></option>').join('');
+  if($('sigVerifierList'))$('sigVerifierList').innerHTML=makeOpts('verifier');
+  if($('sigReviewerList'))$('sigReviewerList').innerHTML=makeOpts('reviewer');
+  if($('sigNotedList'))$('sigNotedList').innerHTML=makeOpts('noted');
+}
+
+function showSigRegMsg(text,isError){
+  const el=$('sigRegMsg');
+  if(!el)return;
+  el.textContent=text;
+  el.style.background=isError?'#fff1f2':'#e9f6ee';
+  el.style.borderColor=isError?'#e11d48':'#2e8b57';
+  el.style.color=isError?'#9f1239':'#17633d';
+  el.classList.remove('hidden');
+  clearTimeout(window.sigRegT);
+  window.sigRegT=setTimeout(()=>el.classList.add('hidden'),7000);
+}
+
+let sigRegHasStroke=false, sigRegUploadedData='', sigRegInited=false;
+function clearSigRegPad(){
+  const cv=$('sigRegCanvas');
+  if(!cv)return;
+  const w=cv.clientWidth||560, h=cv.clientHeight||170;
+  const d=window.devicePixelRatio||1;
+  cv.width=w*d; cv.height=h*d;
+  const c=cv.getContext('2d');
+  c.setTransform(d,0,0,d,0,0);
+  c.clearRect(0,0,w,h);
+  c.lineWidth=2.2; c.lineCap='round'; c.lineJoin='round'; c.strokeStyle='#163d2b';
+  sigRegHasStroke=false;
+  sigRegUploadedData='';
+  if($('sigRegFile'))$('sigRegFile').value='';
+  if($('sigRegPadHint'))$('sigRegPadHint').textContent='Draw gamit ang daliri, mouse, o stylus — o mag-upload ng malinaw na larawan.';
+}
+function initSigRegPad(){
+  const cv=$('sigRegCanvas');
+  if(!cv||sigRegInited)return;
+  sigRegInited=true;
+  clearSigRegPad();
+  let dr=false;
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+  cv.addEventListener('pointerdown',e=>{
+    sigRegUploadedData='';
+    dr=true; cv.setPointerCapture(e.pointerId);
+    const c=cv.getContext('2d'), p=pt(e);
+    c.beginPath(); c.moveTo(p.x,p.y); c.lineTo(p.x+.1,p.y); c.stroke();
+    sigRegHasStroke=true;
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!dr)return;
+    const c=cv.getContext('2d'), p=pt(e);
+    c.lineTo(p.x,p.y); c.stroke();
+  });
+  ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{dr=false;}));
+}
+
+function resetSigRegForm(){
+  if($('sigRegEditId'))$('sigRegEditId').value='';
+  if($('sigRegName'))$('sigRegName').value='';
+  if($('sigRegRole'))$('sigRegRole').value='all';
+  if($('sigRegDept'))$('sigRegDept').value='';
+  if($('btnSaveSigReg'))$('btnSaveSigReg').textContent='💾 Save / Register Signature';
+  clearSigRegPad();
+}
+
+function renderSigRegList(){
+  const cnt=$('sigRegCount');
+  if(cnt)cnt.textContent=SIG_REG.length;
+  const listEl=$('sigRegList');
+  if(!listEl)return;
+  const q=($('sigRegSearch')?$('sigRegSearch').value:'').trim().toLowerCase();
+  const filtered=SIG_REG.filter(s=>{
+    if(!q)return true;
+    return [s.name,s.role,SIG_ROLE_LABEL[s.role],s.dept].join(' ').toLowerCase().includes(q);
+  });
+  if(!filtered.length){
+    listEl.innerHTML=SIG_REG.length?'<p class="muted">Walang match sa search.</p>':'<p class="muted">Wala pang naka-register na pirma. Mag-draw o mag-upload sa itaas para gumana ang auto-paste!</p>';
+    return;
+  }
+  listEl.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Role / Assignment</th><th>Position / Dept</th><th>Signature Preview</th><th>Updated</th><th class="no-print">Action</th></tr></thead><tbody>'+
+    filtered.map(s=>'<tr>'+
+      '<td><b>'+esc(s.name)+'</b></td>'+
+      '<td>'+esc(SIG_ROLE_LABEL[s.role]||'All Roles')+'</td>'+
+      '<td>'+esc(s.dept||'—')+'</td>'+
+      '<td><img src="'+s.signature+'" alt="sig" style="height:44px;max-width:160px;object-fit:contain;border:1px solid #d5e3d8;border-radius:6px;background:#fff;padding:3px"></td>'+
+      '<td class="muted">'+(s.updatedAt?fmt(s.updatedAt):'—')+'</td>'+
+      '<td class="no-print" style="white-space:nowrap">'+
+        '<button type="button" class="small secondary" onclick="editSigReg(\''+esc(s.id)+'\')">Edit</button> '+
+        '<button type="button" class="small danger" onclick="deleteSigReg(\''+esc(s.id)+'\')">Delete</button>'+
+      '</td></tr>').join('')+'</tbody></table></div>';
+}
+
+function sigRegRefreshUi(){
+  refreshSigDatalists();
+  renderSigRegList();
+  syncVerifierAutoSig();
+}
+window.sigRegRefreshUi=sigRegRefreshUi;
+window.initSigRegTab=function(){
+  initSigRegPad();
+  sigRegRefreshUi();
+};
+
+window.editSigReg=function(id){
+  const s=SIG_REG.find(x=>x.id===id);
+  if(!s)return;
+  initSigRegPad();
+  $('sigRegEditId').value=s.id;
+  $('sigRegName').value=s.name||'';
+  $('sigRegRole').value=s.role||'all';
+  $('sigRegDept').value=s.dept||'';
+  sigRegUploadedData=s.signature||'';
+  sigRegHasStroke=true;
+  drawDataUrlOnCanvas($('sigRegCanvas'),s.signature);
+  $('btnSaveSigReg').textContent='💾 Update Registered Signature';
+  if($('sigRegPadHint'))$('sigRegPadHint').textContent='Loaded existing signature. Draw/upload new one to replace, or click Update.';
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+
+window.deleteSigReg=function(id){
+  const s=SIG_REG.find(x=>x.id===id);
+  if(!s||!confirm('Delete registered signature for "'+s.name+'"? (Past signed records are not affected.)'))return;
+  SIG_REG=SIG_REG.filter(x=>x.id!==id);
+  window.SIG_REG=SIG_REG;
+  sigRegSave(true);
+  sigRegRefreshUi();
+  showSigRegMsg('Deleted signature for '+s.name+'.',false);
+};
+
+if($('btnClearSigRegPad'))$('btnClearSigRegPad').onclick=clearSigRegPad;
+if($('btnResetSigReg'))$('btnResetSigReg').onclick=resetSigRegForm;
+if($('sigRegSearch'))$('sigRegSearch').addEventListener('input',renderSigRegList);
+if($('btnUploadSigRegImg'))$('btnUploadSigRegImg').onclick=()=>{if($('sigRegFile'))$('sigRegFile').click();};
+if($('sigRegFile'))$('sigRegFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      const maxW=480, maxH=180;
+      const scale=Math.min(maxW/img.width,maxH/img.height,1);
+      const w=Math.max(1,Math.round(img.width*scale)), h=Math.max(1,Math.round(img.height*scale));
+      const off=document.createElement('canvas');
+      off.width=w; off.height=h;
+      const octx=off.getContext('2d');
+      octx.drawImage(img,0,0,w,h);
+      const dataUrl=off.toDataURL('image/png');
+      initSigRegPad();
+      clearSigRegPad();
+      sigRegUploadedData=dataUrl;
+      sigRegHasStroke=true;
+      drawDataUrlOnCanvas($('sigRegCanvas'),dataUrl);
+      if($('sigRegPadHint'))$('sigRegPadHint').textContent='✔ Uploaded: '+f.name+' ('+w+'x'+h+' px) — click Save / Register Signature.';
+    };
+    img.onerror=()=>showSigRegMsg('Hindi mabasa ang napiling image file.',true);
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(f);
+});
+
+if($('btnSaveSigReg'))$('btnSaveSigReg').onclick=()=>{
+  const name=$('sigRegName')?$('sigRegName').value.trim():'';
+  if(!name){showSigRegMsg('Pakilagay ang Full Name bago i-save ang pirma.',true);if($('sigRegName'))$('sigRegName').focus();return;}
+  if(!sigRegHasStroke&&!sigRegUploadedData){showSigRegMsg('Pumirma muna sa pad o mag-upload ng signature image.',true);return;}
+  const role=$('sigRegRole')?$('sigRegRole').value:'all';
+  const dept=$('sigRegDept')?$('sigRegDept').value.trim():'';
+  const sigData=sigRegUploadedData||$('sigRegCanvas').toDataURL('image/png');
+  const editId=$('sigRegEditId')?$('sigRegEditId').value:'';
+  const nowIso=new Date().toISOString();
+  const norm=normSigName(name);
+  let idx=-1;
+  if(editId)idx=SIG_REG.findIndex(x=>x.id===editId);
+  if(idx<0)idx=SIG_REG.findIndex(x=>normSigName(x.name)===norm);
+  if(idx>=0){
+    SIG_REG[idx]={...SIG_REG[idx],name,role,dept,signature:sigData,updatedAt:nowIso};
+    showSigRegMsg('✔ Updated & synced signature for '+name+'! Auto-paste ready across all devices.',false);
+  }else{
+    SIG_REG.push({id:'sig_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),name,role,dept,signature:sigData,updatedAt:nowIso});
+    showSigRegMsg('✔ Registered & synced signature for '+name+'! Auto-paste ready across all devices.',false);
+  }
+  SIG_REG.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  window.SIG_REG=SIG_REG;
+  sigRegSave(true);
+  resetSigRegForm();
+  sigRegRefreshUi();
+};
+
+refreshSigDatalists();
+
 renderDocControlHeader();
 $('mhcLogo').src=LOGO;$('agency').onchange=()=>{$('agencyOtherWrap').classList.toggle('hidden',$('agency').value!=='Others')};$('area').onchange=()=>{$('areaOtherWrap').classList.toggle('hidden',$('area').value!=='Others')};renderRecords();
 </script>
