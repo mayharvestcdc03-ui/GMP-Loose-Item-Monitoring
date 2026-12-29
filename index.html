@@ -79,6 +79,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="panel">
 <h2>1. Incoming Personnel Registration</h2>
 <div class="grid">
+<div class="field"><label>Employee No. / ID (Auto-Fill)</label><input id="empNo" placeholder="Type Employee No. to auto-fill..." list="empNoList" autocomplete="off"><datalist id="empNoList"></datalist><div class="muted" id="empNoHint"></div></div>
 <div class="field"><label>Personnel Name *</label><input id="person" placeholder="Full name" list="spList" autocomplete="off"><datalist id="spList"></datalist><div class="muted" id="spHint"></div></div>
 <div class="field"><label>Company / Agency *</label><select id="agency"><option value="">Select company / agency</option><option>Workbridge</option><option>Top Jinzai</option><option>Multi Career</option><option>Direct</option><option>Others</option></select></div>
 <div class="field hidden" id="agencyOtherWrap"><label>Specify Company / Agency *</label><input id="agencyOther" placeholder="Type company / agency name"></div>
@@ -88,7 +89,21 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="field"><label>Assigned Dress Code *</label><select id="dress"><option value="">Select assigned dress code</option><option>Production Uniform</option><option>Warehouse Uniform</option><option>Team Leader</option><option>PLI</option><option>Visitor / Contractor PPE</option><option>Other (specify in remarks)</option></select></div>
 </div>
 <label class="check no-print" style="margin-top:12px"><input type="checkbox" id="rememberP" checked> Remember this name and company / agency for next time</label>
-<details class="no-print" style="margin-top:10px"><summary><b>Saved Regular Personnel (<span id="spCount">0</span>)</b></summary><div id="spManage" style="margin-top:8px"></div></details>
+<details id="spDetails" class="no-print" style="margin-top:10px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
+<summary style="cursor:pointer"><b>📋 Employee Masterlist &amp; CSV Upload (<span id="spCount">0</span>)</b> <span class="muted" style="font-weight:400">— Mag-upload ng CSV list para automatic fill-up gamit ang Employee No.</span></summary>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
+<input type="file" id="empCsvInput" accept=".csv,text/csv,.txt" style="display:none">
+<button type="button" id="btnUploadEmpCsv">📤 Upload Employee CSV</button>
+<button type="button" class="secondary" id="btnDownloadEmpTpl">📥 Download CSV Template</button>
+<button type="button" class="secondary" id="btnExportEmpCsv">⬇️ Export Masterlist</button>
+<button type="button" class="danger" id="btnClearEmpList">🗑️ Clear All</button>
+<label class="check" style="margin-left:auto;font-size:12.5px"><input type="checkbox" id="empCsvReplace"> Replace existing list</label>
+</div>
+<div id="empCsvMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
+<div class="muted" style="margin-top:8px">Supported CSV columns: <b>Employee No</b>, <b>Full Name</b> (o Last Name + First Name), <b>Company / Agency</b>, <b>Area</b>, <b>Shift</b>, <b>Assigned Dress Code</b>. Naka-sync ito sa Cloud sa lahat ng devices.</div>
+<input id="spSearch" placeholder="Search Employee No., Name, Agency, or Area..." style="margin-top:8px">
+<div id="spManage" style="margin-top:8px"></div>
+</details>
 <div class="muted" style="margin-top:10px">Time In is recorded automatically when Submit Registration is pressed. Time Out is logged later from Monitoring Records once the person has been allowed in.</div>
 </div>
 
@@ -609,6 +624,7 @@ function getFullPayload(){
     weeks: weeks || {},
     notedWeeks: notedWeeks || {},
     sp: window.SP || [],
+    spUpdatedAt: Number(window.spUpdatedAt) || 0,
     docControl: docControl,
     updatedAt: Date.now()
   };
@@ -778,17 +794,48 @@ function applyServerData(d, fromSync){
   records = mergeClientAndServer(d.records, records);
   if(d.weeks) weeks = { ...weeks, ...d.weeks };
   if(d.notedWeeks) notedWeeks = { ...notedWeeks, ...d.notedWeeks };
-  if(Array.isArray(d.sp)&&d.sp.length&&window.spSort){
-    let spMap=new Map();
-    [...(window.SP||[]),...d.sp].forEach(p=>{if(p&&p.name)spMap.set(p.name.trim().toLowerCase(),p)});
-    window.SP=Array.from(spMap.values());
-    window.spSort();
-    window.spSaveLocal&&window.spSaveLocal();
-    window.spRender&&window.spRender();
+  let srvSpTs = Number(d.spUpdatedAt) || 0;
+  let locSpTs = Number(window.spUpdatedAt) || 0;
+  let localSpNewer = locSpTs > srvSpTs;
+  if(Array.isArray(d.sp) && window.SP && window.spSort){
+    if(srvSpTs > locSpTs){
+      const nextSp = d.sp.filter(p => p && (p.name || p.empNo)).map(p => (window.spNormalizeEntry ? window.spNormalizeEntry(p) : p));
+      window.SP.splice(0, window.SP.length, ...nextSp);
+      window.spUpdatedAt = srvSpTs;
+      window.spSort();
+      window.spSaveLocal && window.spSaveLocal();
+      window.spRender && window.spRender();
+    } else if(srvSpTs === 0 && locSpTs === 0 && d.sp.length){
+      let spMap = new Map();
+      const spEntryKey = p => {
+        const eno = p && p.empNo ? String(p.empNo).trim().toUpperCase().replace(/\s+/g,'') : '';
+        return eno ? 'no:' + eno : 'nm:' + String(p.name || '').trim().toLowerCase().replace(/\s+/g,' ');
+      };
+      [...(window.SP || []), ...d.sp].forEach(p => {
+        if(!p || (!p.name && !p.empNo)) return;
+        const norm = window.spNormalizeEntry ? window.spNormalizeEntry(p) : p;
+        const k = spEntryKey(norm);
+        const prev = spMap.get(k);
+        spMap.set(k, prev ? {
+          empNo: norm.empNo || prev.empNo || '',
+          name: norm.name || prev.name || '',
+          agency: norm.agency || prev.agency || '',
+          other: norm.agency ? (norm.other || '') : (prev.other || ''),
+          area: norm.area || prev.area || '',
+          areaOther: norm.area ? (norm.areaOther || '') : (prev.areaOther || ''),
+          shift: norm.shift || prev.shift || '',
+          dress: norm.dress || prev.dress || ''
+        } : norm);
+      });
+      window.SP.splice(0, window.SP.length, ...Array.from(spMap.values()));
+      window.spSort();
+      window.spSaveLocal && window.spSaveLocal();
+      window.spRender && window.spRender();
+    }
   }
   saveLocal();
   renderActiveTab();
-  if((localMissingOnServer || localDocNewer) && !fromSync){
+  if((localMissingOnServer || localDocNewer || localSpNewer) && !fromSync){
     syncToServer();
   }
 }
@@ -833,10 +880,10 @@ let lc=collectLoose();if(lc.error){alert(lc.error);lc.el.focus();return}
 if(!$('declaration').checked){alert('Tick the declaration before submitting.');return}
 let gmp=checks.map((label,i)=>({label,ok:$('g'+i).checked})),miss=gmp.filter(x=>!x.ok).length;
 if(miss&&!confirm(miss+' GMP checklist item(s) are not ticked. Submit anyway?'))return;
-let rec={id:Date.now().toString(),timestamp:new Date().toISOString(),person:$('person').value.trim(),timeIn:new Date().toISOString(),timeOut:'',agency:$('agency').value==='Others'?'Others ('+$('agencyOther').value.trim()+')':$('agency').value,area:$('area').value==='Others'?'Others ('+$('areaOther').value.trim()+')':$('area').value,shift:$('shift').value,dress:$('dress').value,checks:gmp,gmpRemarks:$('gmpRemarks').value,looseItems:looseBrief(lc.items),looseItemList:lc.items,declaration:DECL,status:'Pending Verification',remarks:'',autoHold:miss>0};
+let rec={id:Date.now().toString(),timestamp:new Date().toISOString(),empNo:($('empNo')?$('empNo').value.trim():''),person:$('person').value.trim(),timeIn:new Date().toISOString(),timeOut:'',agency:$('agency').value==='Others'?'Others ('+$('agencyOther').value.trim()+')':$('agency').value,area:$('area').value==='Others'?'Others ('+$('areaOther').value.trim()+')':$('area').value,shift:$('shift').value,dress:$('dress').value,checks:gmp,gmpRemarks:$('gmpRemarks').value,looseItems:looseBrief(lc.items),looseItemList:lc.items,declaration:DECL,status:'Pending Verification',remarks:'',autoHold:miss>0};
 records.unshift(rec);save();if($('rememberP').checked)rememberPerson(rec);resetForm();window.scrollTo({top:0,behavior:'smooth'});let m=$('regMsg');m.textContent='Registration submitted for '+rec.person+'. It is now waiting for the reviewer.';m.classList.remove('hidden');clearTimeout(window.regT);window.regT=setTimeout(()=>m.classList.add('hidden'),8000);
 };
-function resetForm(){$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['person','gmpRemarks'].forEach(id=>$(id).value='');['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);$('looseList').innerHTML='';addLooseRow()}
+function resetForm(){$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);$('looseList').innerHTML='';addLooseRow()}
 $('resetForm').onclick=resetForm;
 window.getVerifierName=function(){
   let vInput=$('globalVerifierName');
@@ -1334,22 +1381,456 @@ else{let f=$('attFrom').value,t=$('attTo').value,st=$('attStatus').value;rows=[[
 {let d=new Date();$('breakDate').value=ymd(d);$('attFrom').value=ymd(new Date(d.getFullYear(),d.getMonth(),1));$('attTo').value=ymd(d);$('attWeek').value=ymd(d);attToggle()}
 syncAtt();
 
-/* ===== Regular personnel: remembered name + agency ===== */
+/* ===== Employee Masterlist: CSV upload + auto-fill by Employee No. or Name ===== */
 let SP=[];try{SP=JSON.parse(localStorage.getItem('gmpSavedPersonnel')||'[]')}catch(e){}
+if(!Array.isArray(SP))SP=[];
+let spUpdatedAt=Number(localStorage.getItem('gmpSavedPersonnelUpdatedAt')||0)||0;
 window.SP=SP;
+window.spUpdatedAt=spUpdatedAt;
 const spKey=n=>nm({person:n});
-const spSaveLocal=()=>{try{localStorage.setItem('gmpSavedPersonnel',JSON.stringify(SP))}catch(e){}};
-const spSave=()=>{spSaveLocal();syncToServer()};
-window.spSaveLocal=spSaveLocal;
-const spSort=()=>SP.sort((x,y)=>x.name.localeCompare(y.name));
-window.spSort=spSort;
+const normEmpNo=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,'');
 function spSplit(a){let m=String(a||'').match(/^Others \((.*)\)$/);return m?{agency:'Others',other:m[1]}:{agency:a||'',other:''}}
-function rememberPerson(rec){let k=spKey(rec.person),a=spSplit(rec.agency),o={name:rec.person,agency:a.agency,other:a.other},i=SP.findIndex(x=>spKey(x.name)===k);if(i>=0)SP[i]=o;else SP.push(o);spSort();spSave();spRender()}
-function spRender(){$('spList').innerHTML=SP.map(x=>`<option value="${esc(x.name)}" label="${esc(x.agency==='Others'?x.other||'Others':x.agency)}"></option>`).join('');$('spCount').textContent=SP.length;
-$('spManage').innerHTML=SP.length?`<div style="max-height:260px;overflow:auto"><table><thead><tr><th>Name</th><th>Company / Agency</th><th class="no-print"></th></tr></thead><tbody>${SP.map((x,i)=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.agency==='Others'?'Others ('+x.other+')':x.agency)}</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove(${i})">Remove</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No saved personnel yet. Names are saved automatically when a registration is submitted.</p>'}
-window.spRemove=i=>{if(!SP[i]||!confirm('Remove '+SP[i].name+' from saved personnel? Their past records are not affected.'))return;SP.splice(i,1);spSave();spRender()};
-$('person').addEventListener('input',()=>{let x=SP.find(p=>spKey(p.name)===spKey($('person').value)),h=$('spHint');if(!x){h.textContent='';return}$('agency').value=x.agency;$('agency').dispatchEvent(new Event('change'));if(x.agency==='Others')$('agencyOther').value=x.other;h.textContent='Saved personnel — company / agency filled in automatically.'});
-if(!localStorage.getItem('gmpSavedPersonnelSeeded')){records.forEach(r=>{if(!r.person)return;if(!SP.some(x=>spKey(x.name)===spKey(r.person))){let a=spSplit(r.agency);SP.push({name:r.person,agency:a.agency,other:a.other})}});spSort();spSave();try{localStorage.setItem('gmpSavedPersonnelSeeded','1')}catch(e){}}
+function spSplitArea(a){let m=String(a||'').match(/^Others \((.*)\)$/);return m?{area:'Others',areaOther:m[1]}:{area:a||'',areaOther:''}}
+function spNormalizeEntry(p){
+  const rawAg = p && p.agency ? String(p.agency).trim() : '';
+  const ag = spSplit(rawAg);
+  const rawAr = p && p.area ? String(p.area).trim() : '';
+  const ar = spSplitArea(rawAr);
+  return {
+    empNo: p && p.empNo ? String(p.empNo).trim() : '',
+    name: p && p.name ? String(p.name).trim() : '',
+    agency: ag.agency,
+    other: (p && p.other ? String(p.other).trim() : '') || ag.other || '',
+    area: ar.area,
+    areaOther: (p && p.areaOther ? String(p.areaOther).trim() : '') || ar.areaOther || '',
+    shift: p && p.shift ? String(p.shift).trim() : '',
+    dress: p && p.dress ? String(p.dress).trim() : ''
+  };
+}
+window.spNormalizeEntry=spNormalizeEntry;
+SP.splice(0,SP.length,...SP.map(spNormalizeEntry));
+const spSaveLocal=()=>{
+  try{localStorage.setItem('gmpSavedPersonnel',JSON.stringify(SP))}catch(e){}
+  try{localStorage.setItem('gmpSavedPersonnelUpdatedAt',String(Number(window.spUpdatedAt)||0))}catch(e){}
+};
+const spSave=(bumpTs=true)=>{
+  if(bumpTs)window.spUpdatedAt=Date.now();
+  spSaveLocal();
+  syncToServer();
+};
+window.spSaveLocal=spSaveLocal;
+const spSort=()=>SP.sort((x,y)=>{
+  const ax=normEmpNo(x.empNo), ay=normEmpNo(y.empNo);
+  if(ax&&ay&&ax!==ay)return ax.localeCompare(ay,undefined,{numeric:true});
+  return String(x.name||'').localeCompare(String(y.name||''));
+});
+window.spSort=spSort;
+
+function findEmployeeByNo(raw){
+  const q=normEmpNo(raw);
+  if(!q)return null;
+  const exact=SP.find(p=>normEmpNo(p.empNo)===q);
+  if(exact)return exact;
+  if(/^\d+$/.test(q)){
+    const stripped=q.replace(/^0+/,'')||'0';
+    const matches=SP.filter(p=>{
+      const pn=normEmpNo(p.empNo);
+      return /^\d+$/.test(pn)&&((pn.replace(/^0+/,'')||'0')===stripped);
+    });
+    if(matches.length===1)return matches[0];
+  }
+  return null;
+}
+
+function matchSelectOption(selectId, rawVal){
+  const val=String(rawVal||'').trim();
+  if(!val)return {value:'',other:''};
+  const sel=$(selectId);
+  const opts=sel?Array.from(sel.options).map(o=>o.value).filter(Boolean):[];
+  const low=val.toLowerCase().replace(/\s+/g,' ');
+  const aliases={
+    '#agency':{
+      'top jinzi':'Top Jinzai',
+      'multi-career':'Multi Career',
+      'multicareer':'Multi Career',
+      'direct hire':'Direct'
+    },
+    '#area':{
+      'e&m':'Engineering and Maintenance',
+      'em':'Engineering and Maintenance',
+      'engineering':'Engineering and Maintenance',
+      'engineering & maintenance':'Engineering and Maintenance',
+      'maintenance':'Engineering and Maintenance',
+      'basic byproduct':'Basic-By product',
+      'basic by product':'Basic-By product',
+      'basic-byproduct':'Basic-By product',
+      'basic clean':'Basic-Clean',
+      'basic dirty':'Basic-Dirty',
+      'basic hanging':'Basic-Hanging',
+      'blast layering':'Blast-Layering',
+      'blast harvesting':'Blast-Harvesting'
+    },
+    '#shift':{
+      'day':'Day Shift',
+      'ds':'Day Shift',
+      'am':'Day Shift',
+      '1st':'Day Shift',
+      'first':'Day Shift',
+      'mid':'Mid Shift',
+      'ms':'Mid Shift',
+      '2nd':'Mid Shift',
+      'second':'Mid Shift',
+      'night':'Night Shift',
+      'ns':'Night Shift',
+      'pm':'Night Shift',
+      'gy':'Night Shift',
+      'graveyard':'Night Shift',
+      '3rd':'Night Shift',
+      'third':'Night Shift'
+    },
+    '#dress':{
+      'prod':'Production Uniform',
+      'production':'Production Uniform',
+      'wh':'Warehouse Uniform',
+      'warehouse':'Warehouse Uniform',
+      'tl':'Team Leader',
+      'teamleader':'Team Leader',
+      'visitor':'Visitor / Contractor PPE',
+      'contractor':'Visitor / Contractor PPE',
+      'other':'Other (specify in remarks)'
+    }
+  };
+  const aliasMap=aliases[selectId]||{};
+  if(aliasMap[low])return {value:aliasMap[low],other:''};
+  const found=opts.find(o=>o.toLowerCase()===low);
+  if(found)return {value:found,other:''};
+  const partial=opts.find(o=>o!=='Others'&&o.toLowerCase().replace(/[^a-z0-9]/g,'')===low.replace(/[^a-z0-9]/g,''));
+  if(partial)return {value:partial,other:''};
+  if(selectId==='#agency'||selectId==='#area')return {value:'Others',other:val};
+  return {value:'',other:''};
+}
+
+function applyEmployeeToForm(emp, source){
+  if(!emp)return;
+  if(source!=='empNo'&&$('empNo')&&emp.empNo)$('empNo').value=emp.empNo;
+  if(source!=='person'&&$('person')&&emp.name)$('person').value=emp.name;
+  if(emp.agency){
+    const ag=emp.agency==='Others'?{value:'Others',other:emp.other||''}:matchSelectOption('#agency',emp.agency);
+    if(ag.value){
+      $('agency').value=ag.value;
+      $('agency').dispatchEvent(new Event('change'));
+      if(ag.value==='Others')$('agencyOther').value=ag.other||emp.other||'';
+    }
+  }
+  if(emp.area){
+    const ar=emp.area==='Others'?{value:'Others',other:emp.areaOther||''}:matchSelectOption('#area',emp.area);
+    if(ar.value){
+      $('area').value=ar.value;
+      $('area').dispatchEvent(new Event('change'));
+      if(ar.value==='Others')$('areaOther').value=ar.other||emp.areaOther||'';
+    }
+  }
+  if(emp.shift){
+    const sh=matchSelectOption('#shift',emp.shift);
+    if(sh.value)$('shift').value=sh.value;
+  }
+  if(emp.dress){
+    const dr=matchSelectOption('#dress',emp.dress);
+    if(dr.value)$('dress').value=dr.value;
+  }
+  const summary=[emp.name,emp.agency==='Others'?(emp.other||'Others'):emp.agency,emp.area==='Others'?(emp.areaOther||'Others'):emp.area,emp.shift].filter(Boolean).join(' • ');
+  if($('empNoHint')){
+    $('empNoHint').style.color='#17633d';
+    $('empNoHint').textContent=source==='empNo'?('✓ Auto-filled: '+summary):(emp.empNo?'Employee No.: '+emp.empNo:'');
+  }
+  if($('spHint')){
+    $('spHint').style.color='#17633d';
+    $('spHint').textContent='✓ Masterlist matched — details filled in automatically.';
+  }
+}
+
+function rememberPerson(rec){
+  const empNo=String(rec.empNo||'').trim();
+  const enoKey=normEmpNo(empNo);
+  const k=spKey(rec.person);
+  const a=spSplit(rec.agency);
+  const ar=spSplitArea(rec.area);
+  let i=-1;
+  if(enoKey)i=SP.findIndex(x=>normEmpNo(x.empNo)===enoKey);
+  if(i<0&&k)i=SP.findIndex(x=>spKey(x.name)===k);
+  const prev=i>=0?SP[i]:{};
+  const o={
+    empNo:empNo||prev.empNo||'',
+    name:rec.person||prev.name||'',
+    agency:a.agency||prev.agency||'',
+    other:a.agency==='Others'?a.other:(a.agency?'':(prev.other||'')),
+    area:ar.area||prev.area||'',
+    areaOther:ar.area==='Others'?ar.areaOther:(ar.area?'':(prev.areaOther||'')),
+    shift:rec.shift||prev.shift||'',
+    dress:rec.dress||prev.dress||''
+  };
+  if(i>=0)SP[i]=o;else SP.push(o);
+  spSort();
+  spSave(true);
+  spRender();
+}
+
+function parseCsvText(text){
+  const clean=String(text||'').replace(/^\uFEFF/,'');
+  const rows=[];
+  let row=[],cell='',inQuotes=false;
+  for(let i=0;i<clean.length;i++){
+    const ch=clean[i];
+    if(inQuotes){
+      if(ch==='"'){
+        if(clean[i+1]==='"'){cell+='"';i++;}
+        else inQuotes=false;
+      }else{
+        cell+=ch;
+      }
+    }else{
+      if(ch==='"'){inQuotes=true;}
+      else if(ch===','){row.push(cell);cell='';}
+      else if(ch==='\r'||ch==='\n'){
+        if(ch==='\r'&&clean[i+1]==='\n')i++;
+        row.push(cell);cell='';
+        if(row.some(c=>String(c||'').trim()!==''))rows.push(row);
+        row=[];
+      }else{
+        cell+=ch;
+      }
+    }
+  }
+  row.push(cell);
+  if(row.some(c=>String(c||'').trim()!==''))rows.push(row);
+  return rows;
+}
+
+function mapCsvRowsToEmployees(rows){
+  if(!Array.isArray(rows)||!rows.length)return {items:[],skipped:0,hasHeader:false};
+  const normHdr=h=>String(h||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+  const firstNorm=rows[0].map(normHdr);
+  const HDR_EMP=['empno','empid','employeeno','employeenumber','employeeid','idno','idnumber','id','badgeno','badge','no','number'];
+  const HDR_NAME=['fullname','name','employeename','personnelname','personnel','employee'];
+  const HDR_LAST=['lastname','surname','lname','familyname'];
+  const HDR_FIRST=['firstname','givenname','fname'];
+  const HDR_MID=['middlename','mi','mname','middleinitial'];
+  const HDR_AGENCY=['companyagency','company','agency','employer','contractor'];
+  const HDR_AREA=['area','department','dept','section','line','location'];
+  const HDR_SHIFT=['shift','schedule','sched'];
+  const HDR_DRESS=['assigneddresscode','dresscode','dress','uniform','ppe'];
+  const findCol=keys=>firstNorm.findIndex(h=>keys.includes(h));
+
+  let colEmp=findCol(HDR_EMP);
+  let colName=findCol(HDR_NAME);
+  let colLast=findCol(HDR_LAST);
+  let colFirst=findCol(HDR_FIRST);
+  let colMid=findCol(HDR_MID);
+  let colAgency=findCol(HDR_AGENCY);
+  let colArea=findCol(HDR_AREA);
+  let colShift=findCol(HDR_SHIFT);
+  let colDress=findCol(HDR_DRESS);
+
+  const hasHeader=(colEmp>=0||colName>=0||colLast>=0||colFirst>=0||colAgency>=0||colArea>=0||colShift>=0||colDress>=0);
+  let startIdx=0;
+  if(hasHeader){
+    startIdx=1;
+  }else{
+    colEmp=0;colName=1;colAgency=2;colArea=3;colShift=4;colDress=5;
+  }
+
+  const items=[];
+  let skipped=0;
+  const pick=(r,idx)=>idx>=0&&idx<r.length?String(r[idx]??'').trim():'';
+  for(let i=startIdx;i<rows.length;i++){
+    const r=rows[i];
+    const empNo=pick(r,colEmp);
+    let name=pick(r,colName);
+    if(!name&&(colLast>=0||colFirst>=0)){
+      const ln=pick(r,colLast),fn=pick(r,colFirst),mn=pick(r,colMid);
+      if(ln&&fn)name=ln+', '+fn+(mn?' '+mn:'');
+      else name=[fn,mn,ln].filter(Boolean).join(' ');
+    }
+    if(!name){skipped++;continue;}
+    const ag=matchSelectOption('#agency',pick(r,colAgency));
+    const ar=matchSelectOption('#area',pick(r,colArea));
+    const sh=matchSelectOption('#shift',pick(r,colShift));
+    const dr=matchSelectOption('#dress',pick(r,colDress));
+    items.push({
+      empNo,
+      name,
+      agency:ag.value,
+      other:ag.other,
+      area:ar.value,
+      areaOther:ar.other,
+      shift:sh.value,
+      dress:dr.value
+    });
+  }
+  return {items,skipped,hasHeader};
+}
+
+function importEmployeeCsvText(text, replaceMode){
+  const rows=parseCsvText(text);
+  const {items,skipped}=mapCsvRowsToEmployees(rows);
+  if(!items.length)return {added:0,updated:0,skipped:rows.length,total:SP.length,error:'Walang valid na employee rows sa CSV. Siguraduhing may Employee No at Full Name columns.'};
+  let added=0,updated=0;
+  if(replaceMode){
+    const nextMap=new Map();
+    items.forEach(item=>{
+      const key=normEmpNo(item.empNo)?('no:'+normEmpNo(item.empNo)):('nm:'+spKey(item.name));
+      if(nextMap.has(key))updated++;else added++;
+      nextMap.set(key,item);
+    });
+    SP.splice(0,SP.length,...Array.from(nextMap.values()));
+  }else{
+    items.forEach(item=>{
+      const enoKey=normEmpNo(item.empNo);
+      const nmKey=spKey(item.name);
+      let idx=-1;
+      if(enoKey)idx=SP.findIndex(x=>normEmpNo(x.empNo)===enoKey);
+      if(idx<0&&nmKey)idx=SP.findIndex(x=>spKey(x.name)===nmKey);
+      if(idx>=0){
+        const prev=SP[idx];
+        SP[idx]={
+          empNo:item.empNo||prev.empNo||'',
+          name:item.name||prev.name||'',
+          agency:item.agency||prev.agency||'',
+          other:item.agency==='Others'?item.other:(item.agency?'':(prev.other||'')),
+          area:item.area||prev.area||'',
+          areaOther:item.area==='Others'?item.areaOther:(item.area?'':(prev.areaOther||'')),
+          shift:item.shift||prev.shift||'',
+          dress:item.dress||prev.dress||''
+        };
+        updated++;
+      }else{
+        SP.push(item);
+        added++;
+      }
+    });
+  }
+  spSort();
+  spSave(true);
+  spRender();
+  return {added,updated,skipped,total:SP.length,error:''};
+}
+
+function showEmpCsvMsg(text, isError){
+  const el=$('empCsvMsg');
+  if(!el)return;
+  el.textContent=text;
+  el.style.background=isError?'#fff1f2':'#e9f6ee';
+  el.style.borderColor=isError?'#e11d48':'#2e8b57';
+  el.style.color=isError?'#9f1239':'#17633d';
+  el.classList.remove('hidden');
+}
+
+function spRender(){
+  if($('empNoList')){
+    $('empNoList').innerHTML=SP.filter(x=>x.empNo).map(x=>'<option value="'+esc(x.empNo)+'" label="'+esc([x.name,x.agency==='Others'?(x.other||'Others'):x.agency].filter(Boolean).join(' • '))+'"></option>').join('');
+  }
+  $('spList').innerHTML=SP.map(x=>'<option value="'+esc(x.name)+'" label="'+esc([x.empNo?'#'+x.empNo:'',x.agency==='Others'?x.other||'Others':x.agency].filter(Boolean).join(' • '))+'"></option>').join('');
+  $('spCount').textContent=SP.length;
+  const q=($('spSearch')?$('spSearch').value:'').trim().toLowerCase();
+  const filtered=SP.map((x,idx)=>({x,idx})).filter(({x})=>{
+    if(!q)return true;
+    const hay=[x.empNo,x.name,x.agency,x.other,x.area,x.areaOther,x.shift,x.dress].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  const shown=filtered.slice(0,300);
+  $('spManage').innerHTML=filtered.length
+    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
+    : (SP.length?'<p class="muted">Walang match sa search mo.</p>':'<p class="muted">No saved personnel yet. Mag-upload ng CSV masterlist o mag-submit ng registration.</p>');
+}
+
+window.spRemove=i=>{
+  if(!SP[i]||!confirm('Remove '+SP[i].name+' from Employee Masterlist? Their past records are not affected.'))return;
+  SP.splice(i,1);
+  spSave(true);
+  spRender();
+};
+
+if($('empNo')){
+  $('empNo').addEventListener('input',()=>{
+    const raw=$('empNo').value;
+    const h=$('empNoHint');
+    if(!raw.trim()){if(h)h.textContent='';return;}
+    const match=findEmployeeByNo(raw);
+    if(match){
+      applyEmployeeToForm(match,'empNo');
+    }else if(h){
+      h.style.color='';
+      h.textContent='Walang match sa Employee Masterlist — pwede pa ring mag-fill up nang manual.';
+    }
+  });
+}
+
+$('person').addEventListener('input',()=>{
+  const x=SP.find(p=>spKey(p.name)===spKey($('person').value));
+  const h=$('spHint');
+  if(!x){if(h)h.textContent='';return;}
+  applyEmployeeToForm(x,'person');
+});
+
+if($('spSearch'))$('spSearch').addEventListener('input',spRender);
+if($('btnUploadEmpCsv'))$('btnUploadEmpCsv').onclick=()=>{if($('empCsvInput'))$('empCsvInput').click();};
+if($('empCsvInput'))$('empCsvInput').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  const replaceMode=Boolean($('empCsvReplace')&&$('empCsvReplace').checked);
+  if(replaceMode&&SP.length&&!confirm('Replace existing '+SP.length+' employee(s) with "'+f.name+'"?')){
+    e.target.value='';
+    return;
+  }
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const res=importEmployeeCsvText(reader.result,replaceMode);
+    if(res.error){
+      showEmpCsvMsg(res.error,true);
+    }else{
+      showEmpCsvMsg('✓ Imported "'+f.name+'": '+res.added+' added, '+res.updated+' updated'+(res.skipped?(', '+res.skipped+' skipped'):'')+'. Total masterlist: '+res.total+'. Syncing to Cloud...',false);
+      if($('spDetails'))$('spDetails').open=true;
+    }
+  };
+  reader.onerror=()=>showEmpCsvMsg('Could not read the selected CSV file.',true);
+  reader.readAsText(f);
+  e.target.value='';
+});
+if($('btnDownloadEmpTpl'))$('btnDownloadEmpTpl').onclick=()=>{
+  csvDl([
+    ['Employee No','Full Name','Company / Agency','Area','Shift','Assigned Dress Code'],
+    ['MHC-0001','Dela Cruz, Juan','Direct','Basic-Clean','Day Shift','Production Uniform'],
+    ['MHC-0002','Santos, Maria','Workbridge','Further','Mid Shift','Production Uniform'],
+    ['MHC-0003','Reyes, Pedro','Top Jinzai','Warehouse','Night Shift','Warehouse Uniform']
+  ],'GMP_Employee_Masterlist_Template.csv');
+};
+if($('btnExportEmpCsv'))$('btnExportEmpCsv').onclick=()=>{
+  if(!SP.length){alert('Walang laman ang Employee Masterlist.');return;}
+  csvDl([
+    ['Employee No','Full Name','Company / Agency','Area','Shift','Assigned Dress Code'],
+    ...SP.map(x=>[x.empNo||'',x.name||'',x.agency==='Others'?(x.other||'Others'):(x.agency||''),x.area==='Others'?(x.areaOther||'Others'):(x.area||''),x.shift||'',x.dress||''])
+  ],'GMP_Employee_Masterlist.csv');
+};
+if($('btnClearEmpList'))$('btnClearEmpList').onclick=()=>{
+  if(!SP.length){alert('Walang laman ang Employee Masterlist.');return;}
+  if(!confirm('Clear ALL '+SP.length+' employee(s) from the masterlist across all devices? Past monitoring records will NOT be affected.'))return;
+  SP.splice(0,SP.length);
+  spSave(true);
+  spRender();
+  showEmpCsvMsg('Cleared Employee Masterlist and synced to Cloud.',false);
+};
+
+if(!localStorage.getItem('gmpSavedPersonnelSeeded')){
+  records.forEach(r=>{
+    if(!r.person)return;
+    if(!SP.some(x=>spKey(x.name)===spKey(r.person))){
+      let a=spSplit(r.agency);
+      SP.push(spNormalizeEntry({empNo:r.empNo||'',name:r.person,agency:a.agency,other:a.other,area:r.area||'',shift:r.shift||'',dress:r.dress||''}));
+    }
+  });
+  spSort();spSave(false);
+  try{localStorage.setItem('gmpSavedPersonnelSeeded','1')}catch(e){}
+}
 spRender();
 window.spRender=spRender;
 
