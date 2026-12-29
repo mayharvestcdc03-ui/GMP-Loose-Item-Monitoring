@@ -109,7 +109,10 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 
 <div class="panel">
 <h2>2. GMP Personnel Entry Checklist</h2>
-<p class="muted">Tick every item that is satisfied. Leave an item unticked if it is not met; the reviewer will see it flagged.</p>
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+<p class="muted" style="margin:0">Tick every item that is satisfied. Leave an item unticked if it is not met; the reviewer will see it flagged.</p>
+<label class="check no-print" style="margin:0;padding:6px 12px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:8px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="gmpCheckAll"><span><b>Check All</b> <span class="muted" id="gmpCheckCount" style="font-weight:400">(0 / 13)</span></span></label>
+</div>
 <div class="checkgrid" id="gmpChecks"></div>
 <div class="field" style="margin-top:12px"><label>GMP Inspection Remarks / Corrective Action</label><textarea id="gmpRemarks" placeholder="Record any deficiency and action taken before entry."></textarea></div>
 </div>
@@ -589,6 +592,27 @@ window.deleteDocRevision=function(id){
 };
 records.forEach(r=>{if(r.status==='Verified - Entry Authorized')r.status='Allow Enter';else if(r.status==='Rejected - Entry Not Authorized')r.status='Not Permitted';else if(r.status==='Returned for Correction')r.status='Pending Verification';if(!r.agency)r.agency=r.dept||'—';if(r.agency==='Top Jinzi')r.agency='Top Jinzai';r.checks.forEach(c=>{if(c.ok===undefined)c.ok=c.checked&&c.result!=='Fail'})});
 $('gmpChecks').innerHTML=checks.map((c,i)=>`<label class="check"><input type="checkbox" id="g${i}"><span>${c}</span></label>`).join('');
+function syncGmpCheckAll(){
+  const total=checks.length;
+  let count=0;
+  for(let i=0;i<total;i++){if($('g'+i)&&$('g'+i).checked)count++;}
+  const allEl=$('gmpCheckAll');
+  if(allEl){
+    allEl.checked=total>0&&count===total;
+    allEl.indeterminate=count>0&&count<total;
+  }
+  const cntEl=$('gmpCheckCount');
+  if(cntEl)cntEl.textContent=`(${count} / ${total})`;
+}
+if($('gmpCheckAll')){
+  $('gmpCheckAll').addEventListener('change',function(){
+    const on=!!this.checked;
+    checks.forEach((_,i)=>{if($('g'+i))$('g'+i).checked=on;});
+    syncGmpCheckAll();
+  });
+}
+$('gmpChecks').addEventListener('change',syncGmpCheckAll);
+syncGmpCheckAll();
 // Supabase Cloud Sync Configuration
 const SUPABASE_URL = 'https://yaelgjkwjsjjohlvcofc.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_D40pVflnmVAWNWUGQdn9eg_B4HaWgvy';
@@ -883,7 +907,7 @@ if(miss&&!confirm(miss+' GMP checklist item(s) are not ticked. Submit anyway?'))
 let rec={id:Date.now().toString(),timestamp:new Date().toISOString(),empNo:($('empNo')?$('empNo').value.trim():''),person:$('person').value.trim(),timeIn:new Date().toISOString(),timeOut:'',agency:$('agency').value==='Others'?'Others ('+$('agencyOther').value.trim()+')':$('agency').value,area:$('area').value==='Others'?'Others ('+$('areaOther').value.trim()+')':$('area').value,shift:$('shift').value,dress:$('dress').value,checks:gmp,gmpRemarks:$('gmpRemarks').value,looseItems:looseBrief(lc.items),looseItemList:lc.items,declaration:DECL,status:'Pending Verification',remarks:'',autoHold:miss>0};
 records.unshift(rec);save();if($('rememberP').checked)rememberPerson(rec);resetForm();window.scrollTo({top:0,behavior:'smooth'});let m=$('regMsg');m.textContent='Registration submitted for '+rec.person+'. It is now waiting for the reviewer.';m.classList.remove('hidden');clearTimeout(window.regT);window.regT=setTimeout(()=>m.classList.add('hidden'),8000);
 };
-function resetForm(){$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);$('looseList').innerHTML='';addLooseRow()}
+function resetForm(){$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
 $('resetForm').onclick=resetForm;
 window.getVerifierName=function(){
   let vInput=$('globalVerifierName');
