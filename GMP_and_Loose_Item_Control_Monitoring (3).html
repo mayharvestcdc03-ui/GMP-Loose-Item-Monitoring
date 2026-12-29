@@ -1469,11 +1469,12 @@ function findEmployeeByNo(raw){
 function matchSelectOption(selectId, rawVal){
   const val=String(rawVal||'').trim();
   if(!val)return {value:'',other:''};
-  const sel=$(selectId);
+  const sel=$(String(selectId||'').replace(/^#/,''));
   const opts=sel?Array.from(sel.options).map(o=>o.value).filter(Boolean):[];
   const low=val.toLowerCase().replace(/\s+/g,' ');
   const aliases={
     '#agency':{
+      'multi':'Multi Career',
       'top jinzi':'Top Jinzai',
       'multi-career':'Multi Career',
       'multicareer':'Multi Career',
@@ -1485,6 +1486,15 @@ function matchSelectOption(selectId, rawVal){
       'engineering':'Engineering and Maintenance',
       'engineering & maintenance':'Engineering and Maintenance',
       'maintenance':'Engineering and Maintenance',
+      'whse':'Warehouse',
+      'gen & admin':'Admin',
+      'gen and admin':'Admin',
+      'general & admin':'Admin',
+      'general and admin':'Admin',
+      'general admin':'Admin',
+      'by product':'Basic-By product',
+      'by-product':'Basic-By product',
+      'byproduct':'Basic-By product',
       'basic byproduct':'Basic-By product',
       'basic by product':'Basic-By product',
       'basic-byproduct':'Basic-By product',
@@ -1514,25 +1524,41 @@ function matchSelectOption(selectId, rawVal){
     },
     '#dress':{
       'prod':'Production Uniform',
+      'prod uniform':'Production Uniform',
       'production':'Production Uniform',
       'wh':'Warehouse Uniform',
+      'whse':'Warehouse Uniform',
+      'whse uniform':'Warehouse Uniform',
       'warehouse':'Warehouse Uniform',
       'tl':'Team Leader',
+      'team lead':'Team Leader',
       'teamleader':'Team Leader',
+      'pli uniform':'PLI',
       'blast':'Blast Operation',
       'blast op':'Blast Operation',
       'blast ops':'Blast Operation',
       'blast operation':'Blast Operation',
+      'blast operations':'Blast Operation',
+      'blast uniform':'Blast Operation',
+      'blast op uniform':'Blast Operation',
       'e&m':'Engineering and Maintenance',
+      'e&m uniform':'Engineering and Maintenance',
       'em':'Engineering and Maintenance',
       'eng':'Engineering and Maintenance',
       'engineering':'Engineering and Maintenance',
       'maintenance':'Engineering and Maintenance',
       'engineering & maintenance':'Engineering and Maintenance',
+      'engineering & maintenance uniform':'Engineering and Maintenance',
       'engineering and maintenance':'Engineering and Maintenance',
+      'engineering and maintenance uniform':'Engineering and Maintenance',
       'visitor':'Visitor / Contractor PPE',
+      'visitor / contractor':'Visitor / Contractor PPE',
+      'visitor/contractor':'Visitor / Contractor PPE',
+      'visitor ppe':'Visitor / Contractor PPE',
       'contractor':'Visitor / Contractor PPE',
-      'other':'Other (specify in remarks)'
+      'contractor ppe':'Visitor / Contractor PPE',
+      'other':'Other (specify in remarks)',
+      'others':'Other (specify in remarks)'
     }
   };
   const aliasMap=aliases[selectId]||{};
@@ -1541,6 +1567,16 @@ function matchSelectOption(selectId, rawVal){
   if(found)return {value:found,other:''};
   const partial=opts.find(o=>o!=='Others'&&o.toLowerCase().replace(/[^a-z0-9]/g,'')===low.replace(/[^a-z0-9]/g,''));
   if(partial)return {value:partial,other:''};
+  if(selectId==='#dress'){
+    if(/blast/.test(low))return {value:'Blast Operation',other:''};
+    if(/engineer|maint|e\s*&\s*m|\bem\b/.test(low))return {value:'Engineering and Maintenance',other:''};
+    if(/warehouse|whse/.test(low))return {value:'Warehouse Uniform',other:''};
+    if(/production|\bprod\b/.test(low))return {value:'Production Uniform',other:''};
+    if(/team\s*lead|\btl\b/.test(low))return {value:'Team Leader',other:''};
+    if(/\bpli\b/.test(low))return {value:'PLI',other:''};
+    if(/visitor|contractor|\bppe\b/.test(low))return {value:'Visitor / Contractor PPE',other:''};
+    if(/^other/.test(low))return {value:'Other (specify in remarks)',other:''};
+  }
   if(selectId==='#agency'||selectId==='#area')return {value:'Others',other:val};
   return {value:'',other:''};
 }
@@ -1550,7 +1586,8 @@ function applyEmployeeToForm(emp, source){
   if(source!=='empNo'&&$('empNo')&&emp.empNo)$('empNo').value=emp.empNo;
   if(source!=='person'&&$('person')&&emp.name)$('person').value=emp.name;
   if(emp.agency){
-    const ag=emp.agency==='Others'?{value:'Others',other:emp.other||''}:matchSelectOption('#agency',emp.agency);
+    const rawAg=(emp.agency==='Others'&&emp.other)?emp.other:emp.agency;
+    const ag=matchSelectOption('#agency',rawAg);
     if(ag.value){
       $('agency').value=ag.value;
       $('agency').dispatchEvent(new Event('change'));
@@ -1558,7 +1595,8 @@ function applyEmployeeToForm(emp, source){
     }
   }
   if(emp.area){
-    const ar=emp.area==='Others'?{value:'Others',other:emp.areaOther||''}:matchSelectOption('#area',emp.area);
+    const rawAr=(emp.area==='Others'&&emp.areaOther)?emp.areaOther:emp.area;
+    const ar=matchSelectOption('#area',rawAr);
     if(ar.value){
       $('area').value=ar.value;
       $('area').dispatchEvent(new Event('change'));
@@ -1568,12 +1606,16 @@ function applyEmployeeToForm(emp, source){
   if(emp.shift){
     const sh=matchSelectOption('#shift',emp.shift);
     if(sh.value)$('shift').value=sh.value;
+  }else if($('shift')){
+    $('shift').selectedIndex=0;
   }
   if(emp.dress){
     const dr=matchSelectOption('#dress',emp.dress);
-    if(dr.value)$('dress').value=dr.value;
+    if($('dress'))$('dress').value=dr.value||'Other (specify in remarks)';
+  }else if($('dress')){
+    $('dress').selectedIndex=0;
   }
-  const summary=[emp.name,emp.agency==='Others'?(emp.other||'Others'):emp.agency,emp.area==='Others'?(emp.areaOther||'Others'):emp.area,emp.shift].filter(Boolean).join(' • ');
+  const summary=[emp.name,emp.agency==='Others'?(emp.other||'Others'):emp.agency,emp.area==='Others'?(emp.areaOther||'Others'):emp.area,emp.shift,emp.dress].filter(Boolean).join(' • ');
   if($('empNoHint')){
     $('empNoHint').style.color='#17633d';
     $('empNoHint').textContent=source==='empNo'?('✓ Auto-filled: '+summary):(emp.empNo?'Employee No.: '+emp.empNo:'');
@@ -1653,7 +1695,7 @@ function mapCsvRowsToEmployees(rows){
   const HDR_AGENCY=['companyagency','company','agency','employer','contractor'];
   const HDR_AREA=['area','department','dept','section','line','location'];
   const HDR_SHIFT=['shift','schedule','sched'];
-  const HDR_DRESS=['assigneddresscode','dresscode','dress','uniform','ppe'];
+  const HDR_DRESS=['assigneddresscode','assigneddress','dresscode','dress','uniform','uniformdresscode','ppe'];
   const findCol=keys=>firstNorm.findIndex(h=>keys.includes(h));
 
   let colEmp=findCol(HDR_EMP);
@@ -1690,7 +1732,8 @@ function mapCsvRowsToEmployees(rows){
     const ag=matchSelectOption('#agency',pick(r,colAgency));
     const ar=matchSelectOption('#area',pick(r,colArea));
     const sh=matchSelectOption('#shift',pick(r,colShift));
-    const dr=matchSelectOption('#dress',pick(r,colDress));
+    const rawDress=pick(r,colDress);
+    const dr=matchSelectOption('#dress',rawDress);
     items.push({
       empNo,
       name,
@@ -1699,7 +1742,7 @@ function mapCsvRowsToEmployees(rows){
       area:ar.value,
       areaOther:ar.other,
       shift:sh.value,
-      dress:dr.value
+      dress:dr.value||rawDress
     });
   }
   return {items,skipped,hasHeader};
