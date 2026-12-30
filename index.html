@@ -117,6 +117,12 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 .face-reg-banner-title{font-size:16px;font-weight:900;color:#124d35;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .face-reg-banner-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#1f2937}
 .face-reg-banner-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.face-oval-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54%;height:74%;border:3px dashed rgba(255,255,255,.65);border-radius:50%;pointer-events:none;z-index:1;box-shadow:0 0 0 9999px rgba(15,23,42,.22);transition:border-color .2s ease}
+.face-oval-guide.ok{border-color:#22c55e;border-style:solid}
+.face-oval-guide.warn{border-color:#f59e0b;border-style:solid}
+.face-flow-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+@media(max-width:600px){.face-flow-legend{grid-template-columns:1fr}}
+.face-flow-chip{padding:9px 11px;border-radius:9px;font-size:12px;line-height:1.4;border:1px solid #cfe3d5;background:#f7fbf8;color:#124d35}
 @media print{#biometrics .no-print{display:none!important}}
 </style>
 </head>
@@ -125,7 +131,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <main>
 <div class="tabs no-print">
 <button class="tab active" data-tab="register">Personnel Registration</button>
-<button class="tab" data-tab="biometrics">📷 Face Scan / Tap</button>
+<button class="tab" data-tab="biometrics">📷 Face Scan</button>
 <button class="tab" data-tab="verify">Reviewer Verification</button>
 <button class="tab" data-tab="breaks">Break Out / Break In</button>
 <button class="tab" data-tab="records">Monitoring Records</button>
@@ -142,7 +148,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <section id="register" class="screen">
 <div id="regMsg" class="note hidden" style="font-weight:700"></div>
 <div id="faceRegBanner" class="face-reg-banner hidden no-print"></div>
-<div class="panel">
+<div class="panel" id="sec1Panel">
 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0">1. Incoming Personnel Registration</h2><button type="button" class="small no-print" id="btnOpenFaceScanFromReg" onclick="openFaceScanForAutoFill()">📷 Auto-Fill gamit ang Face Scan</button></div>
 <div class="grid">
 <div class="field"><label>Employee No. / ID (Auto-Fill)</label><input id="empNo" placeholder="Type Employee No. to auto-fill..." list="empNoList" autocomplete="off"><datalist id="empNoList"></datalist><div class="muted" id="empNoHint"></div></div>
@@ -199,8 +205,8 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="panel">
   <div class="bio-head">
     <div>
-      <h2 style="margin:0">📷 Facial Recognition Kiosk</h2>
-      <p class="muted" style="margin:3px 0 0">Tumingin lang sa camera ng <b>Samsung Galaxy Tab A11</b> para sa automatic <b>Time In • Break Out • Break In • Time Out</b>.</p>
+      <h2 style="margin:0">📷 Face Scan Kiosk</h2>
+      <p class="muted" style="margin:3px 0 0">Itapat lang ang mukha sa camera. <b>Papasok</b> → derecho sa GMP Checklist &amp; Loose Item Declaration • <b>Break Out / Break In / Palabas</b> → Face Scan lang!</p>
     </div>
     <div class="bio-badges no-print">
       <button type="button" class="small secondary" id="bioSoundBtn" onclick="toggleBioSound()">🔊 Sound ON</button>
@@ -217,8 +223,8 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
   </div>
 
   <div class="face-subtabs no-print">
-    <button type="button" id="btnFaceViewScan" class="face-subtab active" onclick="setFaceUiView('scan')">📷 Face Kiosk (Scan In/Out)</button>
-    <button type="button" id="btnFaceViewEnroll" class="face-subtab" onclick="setFaceUiView('enroll')">👤 Register / Enroll Face <span id="faceEnrollCountTop" class="face-subtab-badge">0 / 0</span></button>
+    <button type="button" id="btnFaceViewScan" class="face-subtab active" onclick="setFaceUiView('scan')">📷 Face Scan</button>
+    <button type="button" id="btnFaceViewEnroll" class="face-subtab" onclick="setFaceUiView('enroll')">👤 Register Face <span id="faceEnrollCountTop" class="face-subtab-badge">0 / 0</span></button>
   </div>
 
   <div class="face-grid">
@@ -226,6 +232,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
       <div class="face-stage" id="faceStage">
         <video id="faceVideo" class="mirror" autoplay muted playsinline></video>
         <canvas id="faceOverlay"></canvas>
+        <div class="face-oval-guide hidden" id="faceOvalGuide"></div>
         <div class="face-placeholder" id="facePlaceholder">
           <div style="font-size:42px;margin-bottom:6px">📷</div>
           <div style="font-weight:700;color:#fff;margin-bottom:4px">Face Recognition Camera Off</div>
@@ -252,27 +259,25 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
     <div>
       <div id="faceScanPane">
         <div class="bio-modes no-print" id="bioModeBar">
-          <button type="button" class="bio-mode active" data-bmode="auto" onclick="setBioMode('auto')">⚡ Auto (Smart Sequence)</button>
-          <button type="button" class="bio-mode" data-bmode="in" onclick="setBioMode('in')">🟢 Time In [F1]</button>
-          <button type="button" class="bio-mode" data-bmode="breakOut" onclick="setBioMode('breakOut')">☕ Break Out [F2]</button>
-          <button type="button" class="bio-mode" data-bmode="breakIn" onclick="setBioMode('breakIn')">🔙 Break In [F3]</button>
-          <button type="button" class="bio-mode" data-bmode="out" onclick="setBioMode('out')">🚪 Time Out [F4]</button>
+          <button type="button" class="bio-mode active" data-bmode="auto" onclick="setBioMode('auto')">⚡ Auto</button>
+          <button type="button" class="bio-mode" data-bmode="in" onclick="setBioMode('in')">🟢 Papasok (Time In)</button>
+          <button type="button" class="bio-mode" data-bmode="breakOut" onclick="setBioMode('breakOut')">☕ Break Out</button>
+          <button type="button" class="bio-mode" data-bmode="breakIn" onclick="setBioMode('breakIn')">🔙 Break In</button>
+          <button type="button" class="bio-mode" data-bmode="out" onclick="setBioMode('out')">🚪 Palabas (Time Out)</button>
         </div>
-        <p class="muted no-print" style="margin:0 0 10px;font-size:12px"><b>Smart Sequence:</b> 1st scan (Time In) = Auto-fill Basic Info → kumpletuhin ang <b>GMP Checklist &amp; Loose Items</b> → Submit • 2nd = Break Out → 3rd = Break In → 4th = Time Out.</p>
 
         <div id="bioResultCard" class="bio-card" style="margin-top:0">
           <div style="font-weight:700;font-size:16px;color:#124d35">Ready para sa Face Scan…</div>
-          <div class="muted" style="margin-top:4px">1. Kung bago ang empleyado, i-tap ang <b>👤 Register / Enroll Face</b> sa itaas.<br>2. I-click ang <b>▶ Start Face Camera</b>.<br>3. Sa <b>Time In</b>, automatic ma-fi-fill up ang Basic Info at bubukas ang <b>GMP Checklist &amp; Loose Item Declaration</b>. Sa <b>Break Out / Break In / Time Out</b>, automatic log agad!</div>
+          <div class="muted" style="margin-top:4px">Itapat lang ang mukha sa camera. Automatic bubukas ang <b>GMP Checklist &amp; Loose Items</b> kung <b>Papasok</b>, at automatic log agad kung <b>Break Out / Break In / Palabas</b>.</div>
         </div>
 
-        <div class="face-manual-box no-print">
-          <div style="font-size:12px;font-weight:700;color:#124d35;margin-bottom:6px">⌨️ Quick Manual / RFID Fallback (optional):</div>
-          <div class="bio-scan-bar">
-            <input id="bioScanInput" class="bio-scan-input" style="font-size:15px!important;padding:9px 12px!important;min-width:160px" placeholder="Employee No. / Card ID + Enter..." autocomplete="off">
-            <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:13.5px;font-weight:700;padding:9px 14px">✔ Log</button>
-            <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:12.5px;font-weight:700;padding:9px 10px" title="Windows Hello Fingerprint">🔐</button>
-            <button type="button" id="btnBioUndo" class="secondary" onclick="undoLastBioTap()" disabled style="font-size:12.5px;font-weight:700;padding:9px 10px">↩ Undo</button>
-          </div>
+        <div class="face-flow-legend no-print">
+          <div class="face-flow-chip"><b>🟢 Papasok (Time In):</b> Kapag na-verify ang mukha, derecho sa <b>Personnel Registration</b> (auto-filled na ang Basic Info) para sa GMP Checklist &amp; Loose Items.</div>
+          <div class="face-flow-chip"><b>☕ Break Out / 🔙 Break In / 🚪 Palabas:</b> Pure Face Scan lang — automatic log agad nang hindi na nagta-type.</div>
+        </div>
+
+        <div id="bioUndoBar" class="hidden no-print" style="display:flex;justify-content:flex-end;margin-top:8px">
+          <button type="button" id="btnBioUndo" class="small secondary" onclick="undoLastBioTap()" disabled>↩ Undo Last Scan</button>
         </div>
       </div>
 
@@ -343,10 +348,18 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
   </div>
 
   <details id="bioLegacyDetails" class="no-print" style="margin-top:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px">
-    <summary style="cursor:pointer;font-weight:700;color:#334155">⚙️ Advanced / Legacy Options (RFID Card, USB Fingerprint, ZKTeco uFace800 Import)</summary>
+    <summary style="cursor:pointer;font-weight:700;color:#334155">⚙️ Manual Input &amp; Legacy Options (Employee No., RFID Card, Fingerprint, ZKTeco)</summary>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
       <span class="bio-pill" id="bioHidBadge">🟢 USB Scanner Ready</span>
       <button type="button" class="small secondary" id="bioBridgeBtn" onclick="toggleBioBridge()" title="Connect sa local biometric-bridge.js (127.0.0.1:4371)">⚪ Bridge Off</button>
+    </div>
+    <div class="face-manual-box no-print">
+      <div style="font-size:12px;font-weight:700;color:#124d35;margin-bottom:6px">⌨️ Quick Manual / RFID Fallback (optional):</div>
+      <div class="bio-scan-bar">
+        <input id="bioScanInput" class="bio-scan-input" style="font-size:15px!important;padding:9px 12px!important;min-width:160px" placeholder="Employee No. / Card ID + Enter..." autocomplete="off">
+        <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:13.5px;font-weight:700;padding:9px 14px">✔ Log</button>
+        <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:12.5px;font-weight:700;padding:9px 10px" title="Windows Hello Fingerprint">🔐</button>
+      </div>
     </div>
 
     <details id="bioEnrollDetails" class="no-print" style="margin-top:10px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
@@ -414,7 +427,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
     <button type="button" class="small secondary no-print" onclick="showTab('verify')">➜ Pumunta sa Reviewer Verification</button>
   </div>
   <div class="tiles" id="bioTiles"></div>
-  <h3 style="margin-top:16px">Today's Biometric Tap Log</h3>
+  <h3 style="margin-top:16px">Today's Face Scan Log</h3>
   <div id="bioTapLog"></div>
 </div>
 </section>
@@ -1239,7 +1252,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();setTimeout(()=>{if($('bioScanInput'))$('bioScanInput').focus();},60);}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
+function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();if(typeof faceUiView!=='undefined'&&faceUiView==='scan'&&typeof faceRunning!=='undefined'&&!faceRunning&&typeof startFaceCamera==='function'){setTimeout(()=>{if(currentTab==='biometrics'&&faceUiView==='scan'&&!faceRunning)startFaceCamera();},120);}}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -1277,6 +1290,7 @@ if(faceCtx){
   if(typeof logBioTapEvent==='function')logBioTapEvent({ts:rec.timeIn,action:'Time In',empNo:rec.empNo||'',bioId:rec.bioId||'FACE',person:rec.person,area:rec.area,shift:rec.shift,status:rec.status,source:rec.bioSource});
   bioLastUndo={type:'in',recordId:rec.id,name:rec.person,action:'TIME IN'};
   if($('btnBioUndo'))$('btnBioUndo').disabled=false;
+  if($('bioUndoBar'))$('bioUndoBar').classList.remove('hidden');
   resetForm();window.scrollTo({top:0,behavior:'smooth'});
   let m=$('regMsg');
   m.style.background='#e9f7ef';m.style.borderColor='#176b45';m.style.color='#124d35';
@@ -1295,7 +1309,7 @@ if(faceCtx){
   window.regT=setTimeout(()=>m.classList.add('hidden'),8000);
 }
 };
-function resetForm(){window._pendingFaceReg=null;if($('faceRegBanner')){$('faceRegBanner').classList.add('hidden');$('faceRegBanner').innerHTML='';}$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
+function resetForm(){window._pendingFaceReg=null;if($('sec1Panel'))$('sec1Panel').classList.remove('hidden');if($('faceRegBanner')){$('faceRegBanner').classList.add('hidden');$('faceRegBanner').innerHTML='';}$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
 $('resetForm').onclick=resetForm;
 window.getVerifierName=function(){
   let vInput=$('globalVerifierName');
@@ -2912,7 +2926,6 @@ function playBioTone(kind){
 window.setBioMode = function(mode){
   bioMode = ['auto', 'in', 'breakOut', 'breakIn', 'out'].includes(mode) ? mode : 'auto';
   document.querySelectorAll('#bioModeBar .bio-mode').forEach(b => b.classList.toggle('active', b.dataset.bmode === bioMode));
-  if ($('bioScanInput')) $('bioScanInput').focus();
 };
 
 window.toggleBioSound = function(){
@@ -3076,6 +3089,10 @@ function executeBiometricTapForEmployee(emp, code, effMode, srcName){
     active.breaks.push({ out: nowIso, in: '', outItems: looseText(active), source: srcName });
     bioLastUndo = { type: 'breakOut', recordId: active.id, breakIdx: active.breaks.length - 1, name: emp.name, action: 'BREAK OUT' };
     extraNote = active.status === 'Pending Verification' ? '<div style="margin-top:8px;color:#92400e;font-weight:700">⚠️ Paalala: Pending Verification pa ang entry — ipa-verify sa Line Inspector.</div>' : '';
+    const boLoose = looseText(active);
+    if (boLoose) {
+      extraNote += '<div style="margin-top:6px;padding:7px 10px;border-radius:7px;background:#fff8e7;border:1px solid #f59e0b;color:#92400e;font-size:12.5px;font-weight:700">🎒 Declared Loose Item(s): ' + esc(boLoose) + '</div>';
+    }
     playBioTone('breakOut');
     renderBioCard('breakOut', '☕ BREAK OUT — ' + esc(emp.name), metaHtml + extraNote);
     logBioTapEvent({ ts: nowIso, action: 'Break Out', empNo: active.empNo || emp.empNo || '', bioId: bioDisplay, person: active.person, area: active.area, shift: active.shift, status: active.status, source: srcName });
@@ -3129,6 +3146,7 @@ function executeBiometricTapForEmployee(emp, code, effMode, srcName){
 
   save();
   if ($('btnBioUndo')) $('btnBioUndo').disabled = !bioLastUndo;
+  if ($('bioUndoBar')) $('bioUndoBar').classList.toggle('hidden', !bioLastUndo);
   renderBiometrics();
   return { ok: true, action, person: emp.name };
 }
@@ -3169,6 +3187,7 @@ window.undoLastBioTap = function(){
   saveBioTapHistory();
   bioLastUndo = null;
   if ($('btnBioUndo')) $('btnBioUndo').disabled = true;
+  if ($('bioUndoBar')) $('bioUndoBar').classList.add('hidden');
   save();
   renderBioCard('', '↩ Undone: ' + esc(u.action) + ' — ' + esc(u.name), '<p class="muted" style="margin:6px 0 0">Naibalik na sa dating status. Ready para sa susunod na tap.</p>');
   renderBiometrics();
@@ -3314,6 +3333,7 @@ function renderBiometrics(){
   if ($('bioSoundBtn')) $('bioSoundBtn').textContent = bioSoundOn ? '🔊 Sound ON' : '🔇 Sound OFF';
   if ($('bioCooldown')) $('bioCooldown').value = String(bioCooldownMin);
   if ($('btnBioUndo')) $('btnBioUndo').disabled = !bioLastUndo;
+  if ($('bioUndoBar')) $('bioUndoBar').classList.toggle('hidden', !bioLastUndo);
 
   const today = ymd(new Date());
   const todayRecs = records.filter(r => dayKey(r) === today || ymd(new Date(tIn(r))) === today);
@@ -3698,6 +3718,10 @@ function syncFaceControlsUi(){
   if ($('faceThreshold')) $('faceThreshold').value = String(faceThreshold);
   if ($('faceVideo')) $('faceVideo').classList.toggle('mirror', faceFacingMode === 'user');
   if ($('facePlaceholder')) $('facePlaceholder').classList.toggle('hidden', faceRunning);
+  if ($('faceOvalGuide')) {
+    $('faceOvalGuide').classList.toggle('hidden', !faceRunning);
+    if (!faceRunning) $('faceOvalGuide').className = 'face-oval-guide hidden';
+  }
   updateFaceEnrolledBadges();
 }
 
@@ -3941,6 +3965,7 @@ window.stopFaceCamera = function(){
     if (ctx) ctx.clearRect(0, 0, cvs.width, cvs.height);
   }
   if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+  if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide hidden';
   setFaceStatus('⚪ Camera Off');
   setFaceLiveCue('⚪ Camera Off — I-click ang Capture o Start Camera', '');
   syncFaceControlsUi();
@@ -4014,12 +4039,15 @@ async function faceDetectTick(){
       if (!faceRunning) return;
       if (!all.length) {
         drawFaceBox(null, video.videoWidth, video.videoHeight);
+        if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide';
         setFaceLiveCue('🟡 Walang mukhang nakita — humarap sa camera sa maliwanag na lugar.', 'warn');
       } else if (all.length > 1) {
         drawFaceBox(all[0].box, video.videoWidth, video.videoHeight, '#f59e0b', '⚠️ 1 face lang sa camera');
+        if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide warn';
         setFaceLiveCue('⚠️ May mahigit isang mukha sa camera! Isa-isa lang po.', 'warn');
       } else {
         drawFaceBox(all[0].box, video.videoWidth, video.videoHeight, '#16a34a', '✔ Ready to Capture');
+        if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide ok';
         setFaceLiveCue('🟢 Mukha Detected! Pindutin ang "📸 Capture Shot" o "⚡ Auto 3-Shot".', 'ok');
       }
       if (faceRunning) faceLoopTimer = setTimeout(faceDetectTick, 350);
@@ -4031,6 +4059,7 @@ async function faceDetectTick(){
     if (!faceRunning) return;
     if (!det) {
       drawFaceBox(null, video.videoWidth, video.videoHeight);
+      if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide';
       faceLastStableKey = '';
       faceStableFrames = 0;
       if (!faceAutoLog && $('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
@@ -4038,20 +4067,24 @@ async function faceDetectTick(){
       const enrolled = getEnrolledFaceEmployees();
       if (!enrolled.length) {
         drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#f59e0b', 'No Enrolled Faces');
+        if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide warn';
       } else {
         const match = findBestFaceMatch(det.descriptor, enrolled, faceThreshold);
         if (!match) {
           drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#ef4444', 'Unknown Face');
+          if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide warn';
           faceLastStableKey = '';
           faceStableFrames = 0;
           if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
         } else if (match.ambiguous) {
           drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#f59e0b', 'Move Closer / Clearer');
+          if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide warn';
           faceLastStableKey = '';
           faceStableFrames = 0;
         } else {
           const empKey = normEmpNo(match.emp.empNo) || spKey(match.emp.name);
           drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#16a34a', match.emp.name + ' (' + match.conf + '%)');
+          if ($('faceOvalGuide')) $('faceOvalGuide').className = 'face-oval-guide ok';
           if (faceLastStableKey === empKey) faceStableFrames++;
           else { faceLastStableKey = empKey; faceStableFrames = 1; }
 
@@ -4309,6 +4342,14 @@ window.returnToFaceKioskNow = function(){
   if (typeof startFaceCamera === 'function') startFaceCamera();
 };
 
+window.toggleFaceSec1Edit = function(){
+  const panel = $('sec1Panel');
+  const btn = $('btnToggleSec1Edit');
+  if (!panel) return;
+  const nowHidden = panel.classList.toggle('hidden');
+  if (btn) btn.textContent = nowHidden ? '✏️ Edit Basic Info' : '▲ Itago ang Basic Info';
+};
+
 window.cancelFaceRecognizedRegistration = function(){
   window._pendingFaceReg = null;
   faceCooldownUi = {};
@@ -4376,9 +4417,14 @@ window.startFaceRecognizedRegistration = function(emp, code, srcName){
       warnHtml +
       '<div class="face-reg-banner-actions">' +
         '<button type="button" class="small" onclick="if($(\'gmpChecklistPanel\'))$(\'gmpChecklistPanel\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">✅ Pumunta sa GMP Checklist ↓</button>' +
+        (missingIds.length === 0 ? '<button type="button" class="small secondary" id="btnToggleSec1Edit" onclick="toggleFaceSec1Edit()">✏️ Edit Basic Info</button>' : '') +
         '<button type="button" class="small secondary" onclick="cancelFaceRecognizedRegistration()">↩ Mali ang Mukha / Balik sa Face Scan</button>' +
       '</div>';
     banner.classList.remove('hidden');
+  }
+
+  if ($('sec1Panel')) {
+    $('sec1Panel').classList.toggle('hidden', missingIds.length === 0);
   }
 
   showTab('register');
