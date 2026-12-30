@@ -123,6 +123,9 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 .face-flow-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 @media(max-width:600px){.face-flow-legend{grid-template-columns:1fr}}
 .face-flow-chip{padding:9px 11px;border-radius:9px;font-size:12px;line-height:1.4;border:1px solid #cfe3d5;background:#f7fbf8;color:#124d35}
+.reg-face-box{margin:0 0 14px;padding:12px;border-radius:11px;background:#eef8f2;border:2px solid #176b45;display:grid;grid-template-columns:minmax(220px,310px) minmax(0,1fr);gap:14px;align-items:center}
+@media(max-width:720px){.reg-face-box{grid-template-columns:1fr}}
+.reg-face-matched{margin:0 0 12px;padding:10px 13px;border-radius:9px;background:#e9f7ef;border:1.5px solid #176b45;color:#124d35;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700}
 @media print{#biometrics .no-print{display:none!important}}
 </style>
 </head>
@@ -149,7 +152,28 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div id="regMsg" class="note hidden" style="font-weight:700"></div>
 <div id="faceRegBanner" class="face-reg-banner hidden no-print"></div>
 <div class="panel" id="sec1Panel">
-<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0">1. Incoming Personnel Registration</h2><button type="button" class="small no-print" id="btnOpenFaceScanFromReg" onclick="openFaceScanForAutoFill()">📷 Auto-Fill gamit ang Face Scan</button></div>
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0">1. Incoming Personnel Registration</h2><button type="button" class="small no-print" id="btnOpenFaceScanFromReg" onclick="toggleInlineRegFaceScan()">📷 Auto-Fill gamit ang Face Scan</button></div>
+<div id="regFaceMatchedStrip" class="reg-face-matched hidden no-print"></div>
+<div id="regFaceBox" class="reg-face-box hidden no-print">
+  <div class="face-stage" id="regFaceStage" style="aspect-ratio:4/3">
+    <video id="regFaceVideo" class="mirror" autoplay muted playsinline></video>
+    <canvas id="regFaceOverlay"></canvas>
+    <div class="face-oval-guide" id="regFaceOval"></div>
+    <div class="face-status-bar">
+      <span class="face-status-pill" id="regFaceStatus">🟡 Opening camera...</span>
+    </div>
+  </div>
+  <div>
+    <div style="font-size:16px;font-weight:900;color:#124d35">📷 Face Scan Auto-Fill</div>
+    <div id="regFaceMsg" class="muted" style="font-size:13px;margin:4px 0 10px;color:#1f2937">Itapat ang mukha sa camera para automatic ma-fill up ang Basic Information sa ibaba.</div>
+    <div id="regFaceActionArea" class="hidden" style="margin-bottom:10px"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button type="button" class="small secondary" onclick="flipRegFaceCamera()">🔄 Flip Camera</button>
+      <button type="button" class="small secondary" onclick="openFaceEnrollFromReg()">👤 Register Face</button>
+      <button type="button" class="small danger" onclick="stopRegFaceScan(true)">✕ Isara</button>
+    </div>
+  </div>
+</div>
 <div class="grid">
 <div class="field"><label>Employee No. / ID (Auto-Fill)</label><input id="empNo" placeholder="Type Employee No. to auto-fill..." list="empNoList" autocomplete="off"><datalist id="empNoList"></datalist><div class="muted" id="empNoHint"></div></div>
 <div class="field"><label>Personnel Name *</label><input id="person" placeholder="Full name" list="spList" autocomplete="off"><datalist id="spList"></datalist><div class="muted" id="spHint"></div></div>
@@ -1252,7 +1276,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();if(typeof faceUiView!=='undefined'&&faceUiView==='scan'&&typeof faceRunning!=='undefined'&&!faceRunning&&typeof startFaceCamera==='function'){setTimeout(()=>{if(currentTab==='biometrics'&&faceUiView==='scan'&&!faceRunning)startFaceCamera();},120);}}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
+function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();if(currentTab==='register'&&tab!=='register'&&typeof stopRegFaceScan==='function')stopRegFaceScan(true);currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();if(typeof faceUiView!=='undefined'&&faceUiView==='scan'&&typeof faceRunning!=='undefined'&&!faceRunning&&typeof startFaceCamera==='function'){setTimeout(()=>{if(currentTab==='biometrics'&&faceUiView==='scan'&&!faceRunning)startFaceCamera();},120);}}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -1294,11 +1318,19 @@ if(faceCtx){
   resetForm();window.scrollTo({top:0,behavior:'smooth'});
   let m=$('regMsg');
   m.style.background='#e9f7ef';m.style.borderColor='#176b45';m.style.color='#124d35';
-  m.innerHTML='<div>✅ Na-record na ang Time In, GMP Checklist, at Loose Items ni <b>'+esc(rec.person)+'</b>! Naka-pending na ito sa Reviewer Verification.</div><div style="margin-top:6px;font-weight:600;font-size:12.5px">Babalik sa Face Scan kiosk pagkatapos ng 3 segundo…</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="small" onclick="returnToFaceKioskNow()">📷 Scan Next Employee Now</button><button type="button" class="small secondary" onclick="cancelFaceKioskReturn()">✋ Manatili dito</button></div>';
-  m.classList.remove('hidden');
-  clearTimeout(window.regT);
-  if(window._faceReturnTimer)clearTimeout(window._faceReturnTimer);
-  window._faceReturnTimer=setTimeout(()=>{window._faceReturnTimer=null;returnToFaceKioskNow();},3000);
+  if(faceCtx.origin==='register'){
+    m.innerHTML='<div>✅ Na-record na ang Time In, GMP Checklist, at Loose Items ni <b>'+esc(rec.person)+'</b>! Naka-pending na ito sa Reviewer Verification.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="small" onclick="toggleInlineRegFaceScan(true)">📷 Face Scan para sa Susunod na Empleyado</button></div>';
+    m.classList.remove('hidden');
+    clearTimeout(window.regT);
+    if(window._faceReturnTimer){clearTimeout(window._faceReturnTimer);window._faceReturnTimer=null;}
+    window.regT=setTimeout(()=>m.classList.add('hidden'),10000);
+  }else{
+    m.innerHTML='<div>✅ Na-record na ang Time In, GMP Checklist, at Loose Items ni <b>'+esc(rec.person)+'</b>! Naka-pending na ito sa Reviewer Verification.</div><div style="margin-top:6px;font-weight:600;font-size:12.5px">Babalik sa Face Scan kiosk pagkatapos ng 3 segundo…</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="small" onclick="returnToFaceKioskNow()">📷 Scan Next Employee Now</button><button type="button" class="small secondary" onclick="cancelFaceKioskReturn()">✋ Manatili dito</button></div>';
+    m.classList.remove('hidden');
+    clearTimeout(window.regT);
+    if(window._faceReturnTimer)clearTimeout(window._faceReturnTimer);
+    window._faceReturnTimer=setTimeout(()=>{window._faceReturnTimer=null;returnToFaceKioskNow();},3000);
+  }
 }else{
   resetForm();window.scrollTo({top:0,behavior:'smooth'});
   let m=$('regMsg');
@@ -1309,7 +1341,7 @@ if(faceCtx){
   window.regT=setTimeout(()=>m.classList.add('hidden'),8000);
 }
 };
-function resetForm(){window._pendingFaceReg=null;if($('sec1Panel'))$('sec1Panel').classList.remove('hidden');if($('faceRegBanner')){$('faceRegBanner').classList.add('hidden');$('faceRegBanner').innerHTML='';}$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
+function resetForm(){window._pendingFaceReg=null;if(typeof stopRegFaceScan==='function')stopRegFaceScan(true);if($('regFaceMatchedStrip')){$('regFaceMatchedStrip').classList.add('hidden');$('regFaceMatchedStrip').innerHTML='';}if($('sec1Panel'))$('sec1Panel').classList.remove('hidden');if($('faceRegBanner')){$('faceRegBanner').classList.add('hidden');$('faceRegBanner').innerHTML='';}$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
 $('resetForm').onclick=resetForm;
 window.getVerifierName=function(){
   let vInput=$('globalVerifierName');
@@ -3915,6 +3947,7 @@ window.toggleFaceAutoLog = function(){
 };
 
 window.startFaceCamera = async function(){
+  if (typeof stopRegFaceScan === 'function') stopRegFaceScan(true);
   if (faceRunning) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     renderBioCard('err', '⚠️ Camera Not Available', '<p style="margin:6px 0 0">Gumamit ng HTTPS Chrome / Edge browser sa Samsung Galaxy Tab A11 o PC para ma-access ang camera.</p>');
@@ -4376,7 +4409,8 @@ window.startFaceRecognizedRegistration = function(emp, code, srcName){
     emp,
     code: code || '',
     srcName: label,
-    recognizedAt: new Date().toISOString()
+    recognizedAt: new Date().toISOString(),
+    origin: 'kiosk'
   };
 
   const missingLabels = [];
@@ -4417,26 +4451,332 @@ window.startFaceRecognizedRegistration = function(emp, code, srcName){
       warnHtml +
       '<div class="face-reg-banner-actions">' +
         '<button type="button" class="small" onclick="if($(\'gmpChecklistPanel\'))$(\'gmpChecklistPanel\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">✅ Pumunta sa GMP Checklist ↓</button>' +
-        (missingIds.length === 0 ? '<button type="button" class="small secondary" id="btnToggleSec1Edit" onclick="toggleFaceSec1Edit()">✏️ Edit Basic Info</button>' : '') +
         '<button type="button" class="small secondary" onclick="cancelFaceRecognizedRegistration()">↩ Mali ang Mukha / Balik sa Face Scan</button>' +
       '</div>';
     banner.classList.remove('hidden');
   }
 
   if ($('sec1Panel')) {
-    $('sec1Panel').classList.toggle('hidden', missingIds.length === 0);
+    $('sec1Panel').classList.remove('hidden');
   }
 
   showTab('register');
   setTimeout(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     if (missingIds.length && $(missingIds[0])) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       $(missingIds[0]).focus();
+    } else if ($('gmpChecklistPanel')) {
+      $('gmpChecklistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, 80);
+  }, 350);
 
   return { ok: true, pendingRegistration: true, person: emp.name };
 };
+
+// ===== INLINE FACE SCAN AUTO-FILL INSIDE SECTION 1 (PERSONNEL REGISTRATION) =====
+let regFaceStream = null;
+let regFaceRunning = false;
+let regFaceLoopTimer = null;
+let regFaceLastKey = '';
+let regFaceStableFrames = 0;
+let regFacePausedEmp = null;
+
+function setRegFaceStatus(text){
+  if ($('regFaceStatus')) $('regFaceStatus').textContent = text;
+}
+
+window.openFaceEnrollFromReg = function(){
+  stopRegFaceScan(true);
+  showTab('biometrics');
+  if (typeof setFaceUiView === 'function') setFaceUiView('enroll');
+};
+
+window.stopRegFaceScan = function(hideBox){
+  regFaceRunning = false;
+  regFacePausedEmp = null;
+  regFaceLastKey = '';
+  regFaceStableFrames = 0;
+  if (regFaceLoopTimer) { clearTimeout(regFaceLoopTimer); regFaceLoopTimer = null; }
+  if (regFaceStream) {
+    regFaceStream.getTracks().forEach(t => { try { t.stop(); } catch(e) {} });
+    regFaceStream = null;
+  }
+  const video = $('regFaceVideo');
+  if (video) video.srcObject = null;
+  const cvs = $('regFaceOverlay');
+  if (cvs) {
+    const ctx = cvs.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cvs.width, cvs.height);
+  }
+  if ($('regFaceOval')) $('regFaceOval').className = 'face-oval-guide';
+  if ($('regFaceActionArea')) {
+    $('regFaceActionArea').classList.add('hidden');
+    $('regFaceActionArea').innerHTML = '';
+  }
+  if ($('btnOpenFaceScanFromReg')) {
+    $('btnOpenFaceScanFromReg').textContent = '📷 Auto-Fill gamit ang Face Scan';
+  }
+  if (hideBox && $('regFaceBox')) {
+    $('regFaceBox').classList.add('hidden');
+  }
+};
+
+window.toggleInlineRegFaceScan = async function(forceOpen){
+  if (regFaceRunning && !forceOpen) {
+    stopRegFaceScan(true);
+    return;
+  }
+  if (typeof stopFaceCamera === 'function') stopFaceCamera();
+  if ($('regFaceBox')) $('regFaceBox').classList.remove('hidden');
+  if ($('regFaceActionArea')) {
+    $('regFaceActionArea').classList.add('hidden');
+    $('regFaceActionArea').innerHTML = '';
+  }
+  if ($('btnOpenFaceScanFromReg')) {
+    $('btnOpenFaceScanFromReg').textContent = '⏹ Isara ang Face Scan';
+  }
+  if ($('regFaceMsg')) {
+    $('regFaceMsg').textContent = 'Itapat ang mukha sa camera para automatic ma-fill up ang Basic Information sa ibaba.';
+  }
+  if ($('sec1Panel') && typeof $('sec1Panel').scrollIntoView === 'function') {
+    $('sec1Panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setRegFaceStatus('🔴 Camera Unavailable');
+    if ($('regFaceMsg')) $('regFaceMsg').textContent = 'Gumamit ng HTTPS Chrome / Edge browser para ma-access ang camera.';
+    return;
+  }
+  try {
+    setRegFaceStatus('🟡 Loading Face AI...');
+    await ensureFaceApiLoaded();
+    if (!$('regFaceBox') || $('regFaceBox').classList.contains('hidden')) return;
+    setRegFaceStatus('🟡 Opening camera...');
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: faceFacingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    if (!$('regFaceBox') || $('regFaceBox').classList.contains('hidden')) {
+      stream.getTracks().forEach(t => { try { t.stop(); } catch(e) {} });
+      return;
+    }
+    regFaceStream = stream;
+    const video = $('regFaceVideo');
+    video.srcObject = stream;
+    video.classList.toggle('mirror', faceFacingMode === 'user');
+    await video.play();
+    regFaceRunning = true;
+    regFacePausedEmp = null;
+    regFaceLastKey = '';
+    regFaceStableFrames = 0;
+    setRegFaceStatus('🟢 Scanning...');
+    regFaceDetectTick();
+  } catch(err) {
+    setRegFaceStatus('🔴 Camera Error');
+    if ($('regFaceMsg')) {
+      $('regFaceMsg').textContent = err && err.message ? err.message : 'Hindi mabuksan ang camera. Allow Camera permission sa browser.';
+    }
+  }
+};
+
+window.flipRegFaceCamera = async function(){
+  faceFacingMode = faceFacingMode === 'user' ? 'environment' : 'user';
+  localStorage.setItem('gmpFaceFacing', faceFacingMode);
+  const wasOpen = $('regFaceBox') && !$('regFaceBox').classList.contains('hidden');
+  stopRegFaceScan(false);
+  if (wasOpen) await toggleInlineRegFaceScan(true);
+};
+
+function drawRegFaceBox(box, videoW, videoH, color, label){
+  const cvs = $('regFaceOverlay');
+  if (!cvs || !videoW || !videoH) return;
+  if (cvs.width !== videoW || cvs.height !== videoH) {
+    cvs.width = videoW;
+    cvs.height = videoH;
+  }
+  const ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  if (!box) return;
+  const bx = faceFacingMode === 'user' ? (videoW - box.x - box.width) : box.x;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(bx, box.y, box.width, box.height);
+  if (label) {
+    ctx.font = 'bold 16px system-ui, Arial, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const lx = Math.max(4, Math.min(videoW - tw - 16, bx));
+    const ly = box.y > 30 ? box.y - 28 : box.y + box.height + 4;
+    ctx.fillStyle = color;
+    ctx.fillRect(lx, ly, tw + 12, 24);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, lx + 6, ly + 17);
+  }
+}
+
+window.completeInlineFaceAutoFill = function(emp, conf){
+  if (!emp) return;
+  const scoreLabel = Number.isFinite(Number(conf)) ? (conf + '%') : 'OK';
+  playBioTone('in');
+  if ($('faceRegBanner')) {
+    $('faceRegBanner').classList.add('hidden');
+    $('faceRegBanner').innerHTML = '';
+  }
+  if ($('regMsg')) $('regMsg').classList.add('hidden');
+  applyEmployeeToForm(emp, 'face');
+  window._pendingFaceReg = {
+    emp,
+    code: emp.empNo || emp.bioId || '',
+    srcName: 'Face Recognition (' + scoreLabel + ')',
+    recognizedAt: new Date().toISOString(),
+    origin: 'register'
+  };
+  stopRegFaceScan(true);
+
+  const missingLabels = [];
+  const missingIds = [];
+  [['agency', 'Company / Agency'], ['area', 'Area'], ['shift', 'Shift'], ['dress', 'Assigned Dress Code']].forEach(([id, lbl]) => {
+    if (!$(id) || !$(id).value.trim()) {
+      missingLabels.push(lbl);
+      missingIds.push(id);
+    }
+  });
+
+  const strip = $('regFaceMatchedStrip');
+  if (strip) {
+    const warn = missingLabels.length
+      ? '<div style="width:100%;margin-top:4px;font-size:12px;color:#92400e">⚠️ Pakikumpleto muna ang kulang: ' + esc(missingLabels.join(', ')) + '</div>'
+      : '';
+    strip.innerHTML =
+      '<span>✅ Face Recognized (' + esc(scoreLabel) + '): <b>' + esc(emp.name) + '</b> — Auto-filled na ang Basic Info! Mag-proceed sa GMP Checklist at Loose Items sa ibaba.</span>' +
+      '<button type="button" class="small secondary" onclick="toggleInlineRegFaceScan(true)">📷 Scan Ulit</button>' +
+      warn;
+    strip.classList.remove('hidden');
+  }
+
+  setTimeout(() => {
+    if (missingIds.length && $(missingIds[0])) {
+      $(missingIds[0]).focus();
+    } else if ($('gmpChecklistPanel')) {
+      $('gmpChecklistPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, 400);
+};
+
+window.handleInlineRegAlreadyInAction = function(action){
+  const paused = regFacePausedEmp;
+  if (!paused || !paused.emp) return;
+  const emp = paused.emp;
+  const conf = paused.conf;
+  const res = executeBiometricTapForEmployee(emp, emp.empNo || emp.bioId || 'FACE', action, 'Face Recognition (' + conf + '%)');
+  stopRegFaceScan(true);
+  const strip = $('regFaceMatchedStrip');
+  if (strip && res && res.ok) {
+    const lblMap = { breakOut: '☕ BREAK OUT', breakIn: '🔙 BREAK IN', out: '🚪 TIME OUT' };
+    strip.innerHTML =
+      '<span>' + (lblMap[action] || '✅ LOGGED') + ' na-record para kay <b>' + esc(emp.name) + '</b>!</span>' +
+      '<button type="button" class="small secondary" onclick="toggleInlineRegFaceScan(true)">📷 Scan Ulit</button>';
+    strip.classList.remove('hidden');
+  }
+};
+
+window.resumeInlineRegFaceScan = function(){
+  regFacePausedEmp = null;
+  regFaceLastKey = '';
+  regFaceStableFrames = 0;
+  if ($('regFaceActionArea')) {
+    $('regFaceActionArea').classList.add('hidden');
+    $('regFaceActionArea').innerHTML = '';
+  }
+  if ($('regFaceMsg')) {
+    $('regFaceMsg').textContent = 'Itapat ang mukha sa camera para automatic ma-fill up ang Basic Information sa ibaba.';
+  }
+  if (regFaceStream) {
+    regFaceRunning = true;
+    setRegFaceStatus('🟢 Scanning...');
+    regFaceDetectTick();
+  } else {
+    toggleInlineRegFaceScan(true);
+  }
+};
+
+async function regFaceDetectTick(){
+  if (!regFaceRunning) return;
+  const video = $('regFaceVideo');
+  if (!video || video.readyState < 2 || !window.faceapi || !faceModelsReady) {
+    regFaceLoopTimer = setTimeout(regFaceDetectTick, 350);
+    return;
+  }
+  try {
+    const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.55 });
+    const det = await window.faceapi.detectSingleFace(video, opts).withFaceLandmarks(true).withFaceDescriptor();
+    if (!regFaceRunning) return;
+    if (!det) {
+      drawRegFaceBox(null, video.videoWidth, video.videoHeight);
+      if ($('regFaceOval')) $('regFaceOval').className = 'face-oval-guide';
+      regFaceLastKey = '';
+      regFaceStableFrames = 0;
+    } else {
+      const enrolled = getEnrolledFaceEmployees();
+      if (!enrolled.length) {
+        drawRegFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#f59e0b', 'No Enrolled Faces');
+        if ($('regFaceOval')) $('regFaceOval').className = 'face-oval-guide warn';
+        if ($('regFaceMsg')) $('regFaceMsg').textContent = 'Wala pang enrolled face. I-click ang "👤 Register Face" para mag-enroll muna.';
+      } else {
+        const match = findBestFaceMatch(det.descriptor, enrolled, faceThreshold);
+        if (!match) {
+          drawRegFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#ef4444', 'Unknown Face');
+          if ($('regFaceOval')) $('regFaceOval').className = 'face-oval-guide warn';
+          regFaceLastKey = '';
+          regFaceStableFrames = 0;
+        } else if (match.ambiguous) {
+          drawRegFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#f59e0b', 'Move Closer / Clearer');
+          if ($('regFaceOval')) $('regFaceOval').className = 'face-oval-guide warn';
+          regFaceLastKey = '';
+          regFaceStableFrames = 0;
+        } else {
+          const empKey = normEmpNo(match.emp.empNo) || spKey(match.emp.name);
+          drawRegFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#16a34a', match.emp.name + ' (' + match.conf + '%)');
+          if ($('regFaceOval')) $('regFaceOval').className = 'face-oval-guide ok';
+          if (regFaceLastKey === empKey) regFaceStableFrames++;
+          else { regFaceLastKey = empKey; regFaceStableFrames = 1; }
+
+          if (regFaceStableFrames >= 2) {
+            const active = findActiveShiftRecord(match.emp);
+            if (!active) {
+              completeInlineFaceAutoFill(match.emp, match.conf);
+              return;
+            }
+            // Employee already has an active Time In today — pause and offer quick Break/Out or Fill Form
+            regFaceRunning = false;
+            regFacePausedEmp = { emp: match.emp, conf: match.conf };
+            playBioTone('warn');
+            setRegFaceStatus('🟡 Active Shift Detected');
+            if ($('regFaceMsg')) {
+              $('regFaceMsg').innerHTML = 'Naka-Time In na si <b>' + esc(match.emp.name) + '</b> kaninang ' + esc(fmtS(tIn(active))) + '. Ano ang gusto mong gawin?';
+            }
+            const onBreak = Boolean(openBrk(active));
+            const area = $('regFaceActionArea');
+            if (area) {
+              area.innerHTML =
+                '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+                  (onBreak
+                    ? '<button type="button" class="small" onclick="handleInlineRegAlreadyInAction(\'breakIn\')">🔙 Log Break In</button>'
+                    : '<button type="button" class="small" onclick="handleInlineRegAlreadyInAction(\'breakOut\')">☕ Log Break Out</button>') +
+                  '<button type="button" class="small" style="background:#1d4ed8" onclick="handleInlineRegAlreadyInAction(\'out\')">🚪 Log Palabas (Time Out)</button>' +
+                  '<button type="button" class="small secondary" onclick="completeInlineFaceAutoFill(regFacePausedEmp.emp, regFacePausedEmp.conf)">📝 I-fill up pa rin ang Form</button>' +
+                  '<button type="button" class="small secondary" onclick="resumeInlineRegFaceScan()">🔄 Scan Ulit</button>' +
+                '</div>';
+              area.classList.remove('hidden');
+            }
+            return;
+          }
+        }
+      }
+    }
+  } catch(e) {
+    console.warn('[Reg Face AI] tick error:', e);
+  }
+  if (regFaceRunning) regFaceLoopTimer = setTimeout(regFaceDetectTick, 350);
+}
 
 // Also refresh face badges, directory, and selected panel whenever renderBiometrics runs
 const _origRenderBiometrics = renderBiometrics;
