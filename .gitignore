@@ -2,3 +2,5 @@ node_modules
 .DS_Store
 *.log
 data/
+zkteco-sync/node_modules/
+zkteco-sync/zkteco-sync-state.json

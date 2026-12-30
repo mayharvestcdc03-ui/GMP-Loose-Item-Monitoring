@@ -1,0 +1,12 @@
+{
+  "deviceName": "ZKTeco uFace800",
+  "deviceIp": "192.168.1.201",
+  "devicePort": 4370,
+  "pollIntervalSec": 10,
+  "cooldownMinutes": 3,
+  "useDevicePunchState": true,
+  "lookbackHours": 18,
+  "supabaseUrl": "https://yaelgjkwjsjjohlvcofc.supabase.co",
+  "supabaseKey": "sb_publishable_D40pVflnmVAWNWUGQdn9eg_B4HaWgvy",
+  "supabaseRoom": "gmp_loose_item"
+}

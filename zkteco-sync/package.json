@@ -1,0 +1,14 @@
+{
+  "name": "mhc-zkteco-uface800-sync",
+  "version": "1.0.0",
+  "description": "ZKTeco uFace800 LAN to Supabase Cloud Sync Agent for May Harvest Corporation GMP Loose Item Monitoring",
+  "main": "zkteco-uface800-sync.js",
+  "scripts": {
+    "start": "node zkteco-uface800-sync.js",
+    "test-device": "node zkteco-uface800-sync.js --test",
+    "sync-users": "node zkteco-uface800-sync.js --sync-users"
+  },
+  "dependencies": {
+    "zkteco-js": "^1.7.2"
+  }
+}

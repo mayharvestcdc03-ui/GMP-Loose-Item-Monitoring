@@ -76,6 +76,10 @@ function mergeData(existing, incoming) {
         merged.breaks = curBreaks;
       }
 
+      // Union deduplicated biometric punch keys so re-imports never duplicate
+      const pSet = new Set([...(Array.isArray(cur.bioPunches) ? cur.bioPunches : []), ...(Array.isArray(r.bioPunches) ? r.bioPunches : [])].filter(Boolean));
+      if (pSet.size) merged.bioPunches = Array.from(pSet);
+
       recordMap.set(r.id, merged);
     }
   }

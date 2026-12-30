@@ -1,0 +1,10 @@
+zkteco-sync/
+data/
+server.js
+biometric-bridge.js
+package.json
+package-lock.json
+render.yaml
+README.md
+.git/
+.gitignore

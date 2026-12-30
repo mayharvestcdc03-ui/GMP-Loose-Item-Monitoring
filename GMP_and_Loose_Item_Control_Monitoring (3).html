@@ -215,6 +215,43 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
     <div id="bioEnrollMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
     <p class="muted" style="margin:6px 0 0;font-size:12px"><b>Tip:</b> Para sa USB Fingerprint Reader na may sariling SDK (hal. ZKTeco Live20R / DigitalPersona), i-run ang <code>node biometric-bridge.js</code> sa entrance PC at i-click ang <b>Bridge Off</b> button sa itaas.</p>
   </details>
+
+  <details id="bioZkImportDetails" class="no-print" style="margin-top:10px;background:#f0f7ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px">
+    <summary style="cursor:pointer;font-weight:700;color:#1e3a8a">📥 Import ZKTeco uFace800 AttLog (USB Flash Drive: attlog.dat / .txt / .csv)</summary>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px">
+      <div class="field" style="min-width:160px">
+        <label>Filter Date</label>
+        <input type="date" id="zkImportDate">
+      </div>
+      <label class="check" style="margin:0 0 6px;font-size:12.5px">
+        <input type="checkbox" id="zkImportAllDates"> Import lahat ng dates sa file
+      </label>
+      <label class="check" style="margin:0 0 6px;font-size:12.5px">
+        <input type="checkbox" id="zkUsePunchState" checked> Gamitin ang uFace800 In/Out/Break key (Smart Auto kung wala)
+      </label>
+      <input type="file" id="zkAttLogInput" accept=".dat,.txt,.csv" style="display:none">
+      <button type="button" onclick="if($('zkAttLogInput'))$('zkAttLogInput').click()" style="background:#1d4ed8;color:#fff;font-weight:700;padding:9px 16px">📂 Upload ZKTeco attlog.dat / .csv</button>
+    </div>
+    <div id="zkImportMsg" class="note hidden" style="margin-top:8px;font-weight:600"></div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px">Sa <b>uFace800</b>: <i>Menu → USB Manager → Download AttLog</i> → isaksak ang USB-C flash drive sa <b>Samsung Galaxy Tab A11</b> → i-upload ang <code>1_attlog.dat</code>. Automatic na dini-deduplicate para hindi dumoble ang records kapag inulit ang upload.</p>
+  </details>
+
+  <details class="no-print" style="margin-top:10px;background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px">
+    <summary style="cursor:pointer;font-weight:700;color:#374151">📱 Gabay: Paano I-connect ang ZKTeco uFace800 sa Samsung Galaxy Tab A11</summary>
+    <div style="font-size:12.5px;line-height:1.55;margin-top:8px;color:#1f2937">
+      <p style="margin:0 0 6px"><b>Option A — Live Auto-Sync (Recommended, Wireless sa Tablet):</b></p>
+      <ol style="margin:0 0 10px;padding-left:20px">
+        <li>Siguraduhing nakakabit sa plant LAN / Wi-Fi ang <b>ZKTeco uFace800</b> (<i>Menu → Comm. → Ethernet</i>, tingnan ang IP hal. <code>192.168.1.201</code>, port <code>4370</code>).</li>
+        <li>Sa isang Windows PC sa parehong network, i-double-click ang <code>zkteco-sync\START_ZKTECO_SYNC.bat</code> (automatic itong nag-iinstall ng driver sa unang bukas).</li>
+        <li>Bawat face/fingerprint tap sa uFace800 ay <b>automatic nang papasok sa Supabase Cloud</b> at lalabas agad sa <b>Samsung Galaxy Tab A11</b> (walang kailangang cable sa tablet!).</li>
+      </ol>
+      <p style="margin:0 0 4px"><b>Option B — Walang PC (USB Flash Drive):</b></p>
+      <ol style="margin:0;padding-left:20px">
+        <li>Sa uFace800: <i>Menu → USB Manager → Download AttLog</i>.</li>
+        <li>Isaksak ang USB-C flash drive sa Samsung Galaxy Tab A11 at i-upload ang <code>1_attlog.dat</code> sa box sa itaas.</li>
+      </ol>
+    </div>
+  </details>
 </div>
 
 <div class="panel">
@@ -942,6 +979,8 @@ function mergeClientAndServer(srvRecords, locRecords){
       if(curBrk.length>srvBrk.length||(curBrk.length===srvBrk.length&&curDone>srvDone)){
         merged.breaks=curBrk;
       }
+      const pSet=new Set([...(Array.isArray(cur.bioPunches)?cur.bioPunches:[]),...(Array.isArray(r.bioPunches)?r.bioPunches:[])].filter(Boolean));
+      if(pSet.size)merged.bioPunches=Array.from(pSet);
       map.set(r.id,merged);
     }
   });
@@ -3103,6 +3142,206 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'F4') { e.preventDefault(); setBioMode('out'); }
   else if (e.key === 'Escape') { setBioMode('auto'); }
 });
+
+/* ===== ZKTeco uFace800 AttLog Importer (attlog.dat / .txt / .csv) ===== */
+if ($('zkImportDate')) $('zkImportDate').value = ymd(new Date());
+
+function mapZkState(raw){
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (v === '0' || v === 'in' || v === 'checkin' || v === 'check-in' || v === 'c/in') return 'in';
+  if (v === '1' || v === 'out' || v === 'checkout' || v === 'check-out' || v === 'c/out') return 'out';
+  if (v === '2' || v === 'bout' || v === 'breakout' || v === 'break-out' || v === 'b/out') return 'breakOut';
+  if (v === '3' || v === 'bin' || v === 'breakin' || v === 'break-in' || v === 'b/in') return 'breakIn';
+  return '';
+}
+
+function parseZktecoAttLogText(text){
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const lines = clean.split(/\r?\n/);
+  const punches = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    // Standard ZKTeco 1_attlog.dat: UserID \t YYYY-MM-DD HH:MM:SS \t Verify \t InOutState ...
+    let parts = line.includes('\t') ? line.split('\t') : line.split(/[,;]+/);
+    parts = parts.map(p => String(p || '').replace(/^"|"$/g, '').trim());
+    if (parts.length < 2) continue;
+    if (/^(userid|user_id|empno|emp_id|employeeid|employeeno|ac-no|id|pin)$/i.test(parts[0])) continue;
+    const userId = parts[0];
+    let timeStr = '';
+    let stateRaw = '';
+    for (let i = 1; i < parts.length; i++) {
+      if (!timeStr && /^\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}(:\d{2})?/.test(parts[i])) {
+        timeStr = parts[i].replace(/\//g, '-').replace(' ', 'T');
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(timeStr)) timeStr += ':00';
+      } else if (timeStr && stateRaw === '') {
+        // In standard attlog.dat col[2]=VerifyType, col[3]=InOutState
+        if (parts.length >= 4 && i === 2 && /^[0-9]+$/.test(parts[2]) && /^[0-9]+$/.test(parts[3])) continue;
+        stateRaw = parts[i];
+      }
+    }
+    if (!userId || !timeStr) continue;
+    const dt = new Date(timeStr);
+    if (Number.isNaN(dt.getTime())) continue;
+    punches.push({ userId, timestamp: dt.toISOString(), dateKey: ymd(dt), state: mapZkState(stateRaw) });
+  }
+  punches.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  return punches;
+}
+
+function findActiveShiftRecordAt(emp, punchMs){
+  const eno = normEmpNo(emp.empNo);
+  const nk = spKey(emp.name);
+  const maxAgeMs = 18 * 3600 * 1000;
+  return records
+    .filter(r => {
+      if (!r || r.timeOut) return false;
+      const inMs = new Date(tIn(r)).getTime();
+      if (!Number.isFinite(inMs) || inMs > punchMs || (punchMs - inMs) > maxAgeMs) return false;
+      if (eno && r.empNo && normEmpNo(r.empNo) === eno) return true;
+      if (nk && spKey(r.person) === nk) return true;
+      return false;
+    })
+    .sort((a, b) => new Date(tIn(b)) - new Date(tIn(a)))[0] || null;
+}
+
+function applyTimedBiometricPunch(emp, code, punchIso, mode, sourceLabel, punchKey){
+  const punchDate = new Date(punchIso);
+  const punchMs = punchDate.getTime();
+  if (records.some(r => Array.isArray(r.bioPunches) && r.bioPunches.includes(punchKey))) {
+    return { status: 'duplicate' };
+  }
+  const active = findActiveShiftRecordAt(emp, punchMs);
+  if (active && active.status === 'Not Permitted') return { status: 'not_permitted' };
+
+  let action = mode || '';
+  if (!action) {
+    if (active && bioCooldownMin > 0) {
+      const lastMs = latestPunchTs(active);
+      if (lastMs > 0 && punchMs >= lastMs && (punchMs - lastMs) < bioCooldownMin * 60000) {
+        return { status: 'cooldown' };
+      }
+    }
+    if (!active) action = 'in';
+    else if (openBrk(active)) action = 'breakIn';
+    else if ((active.breaks || []).length === 0) action = 'breakOut';
+    else action = 'out';
+  }
+
+  if (action === 'in') {
+    if (active) return { status: 'skipped' };
+    const rec = {
+      id: punchMs + '_' + Math.random().toString(36).slice(2, 6),
+      timestamp: punchIso,
+      empNo: emp.empNo || '',
+      person: emp.name,
+      timeIn: punchIso,
+      timeOut: '',
+      agency: resolveEmpAgency(emp),
+      area: resolveEmpArea(emp),
+      shift: emp.shift || inferShiftByClock(punchDate),
+      dress: emp.dress || 'Production Uniform',
+      checks: checks.map(label => ({ label, ok: true })),
+      gmpRemarks: 'Imported from ' + sourceLabel + ' (ID: ' + code + ')',
+      looseItems: '',
+      looseItemList: [],
+      declaration: DECL,
+      status: 'Pending Verification',
+      remarks: '',
+      autoHold: false,
+      bioSource: sourceLabel,
+      bioId: emp.bioId || code,
+      bioPunches: [punchKey]
+    };
+    records.unshift(rec);
+    logBioTapEvent({ ts: punchIso, action: 'Time In', empNo: emp.empNo || '', bioId: emp.bioId || code, person: emp.name, area: rec.area, shift: rec.shift, status: rec.status, source: sourceLabel });
+    return { status: 'applied', action: 'in' };
+  }
+  if (action === 'breakOut') {
+    if (!active || openBrk(active)) return { status: 'skipped' };
+    active.breaks = active.breaks || [];
+    active.breaks.push({ out: punchIso, in: '', outItems: looseText(active), source: sourceLabel });
+    active.bioPunches = Array.from(new Set([...(active.bioPunches || []), punchKey]));
+    logBioTapEvent({ ts: punchIso, action: 'Break Out', empNo: active.empNo || emp.empNo || '', bioId: emp.bioId || code, person: active.person, area: active.area, shift: active.shift, status: active.status, source: sourceLabel });
+    return { status: 'applied', action: 'breakOut' };
+  }
+  if (action === 'breakIn') {
+    if (!active) return { status: 'skipped' };
+    const b = openBrk(active);
+    if (!b) return { status: 'skipped' };
+    b.in = punchIso;
+    b.inItems = b.outItems !== undefined ? b.outItems : looseText(active);
+    b.inSource = sourceLabel;
+    active.bioPunches = Array.from(new Set([...(active.bioPunches || []), punchKey]));
+    logBioTapEvent({ ts: punchIso, action: 'Break In', empNo: active.empNo || emp.empNo || '', bioId: emp.bioId || code, person: active.person, area: active.area, shift: active.shift, status: active.status, source: sourceLabel });
+    return { status: 'applied', action: 'breakIn' };
+  }
+  if (action === 'out') {
+    if (!active) return { status: 'skipped' };
+    const ob = openBrk(active);
+    if (ob) { ob.in = punchIso; ob.inItems = ob.outItems !== undefined ? ob.outItems : looseText(active); ob.autoClosedOnOut = true; }
+    active.timeOut = punchIso;
+    active.timeOutItems = looseText(active);
+    active.timeOutSource = sourceLabel;
+    active.bioPunches = Array.from(new Set([...(active.bioPunches || []), punchKey]));
+    logBioTapEvent({ ts: punchIso, action: 'Time Out', empNo: active.empNo || emp.empNo || '', bioId: emp.bioId || code, person: active.person, area: active.area, shift: active.shift, status: active.status, source: sourceLabel });
+    return { status: 'applied', action: 'out' };
+  }
+  return { status: 'skipped' };
+}
+
+function importZktecoAttLog(text, opts = {}){
+  const allPunches = parseZktecoAttLogText(text);
+  const filterDate = opts.allDates ? '' : (opts.date || ymd(new Date()));
+  const useState = opts.useState !== false;
+  const filtered = filterDate ? allPunches.filter(p => p.dateKey === filterDate) : allPunches;
+  const stats = { total: filtered.length, in: 0, breakOut: 0, breakIn: 0, out: 0, duplicate: 0, cooldown: 0, skipped: 0, unlinkedIds: new Set() };
+  for (const p of filtered) {
+    const emp = findEmployeeByBiometricOrNo(p.userId);
+    if (!emp) { stats.unlinkedIds.add(p.userId); continue; }
+    const punchKey = normBioId(p.userId) + '@' + p.timestamp.slice(0, 16);
+    const res = applyTimedBiometricPunch(emp, p.userId, p.timestamp, useState ? p.state : '', 'ZKTeco uFace800 USB', punchKey);
+    if (res.status === 'applied') stats[res.action]++;
+    else if (res.status === 'duplicate') stats.duplicate++;
+    else if (res.status === 'cooldown') stats.cooldown++;
+    else stats.skipped++;
+  }
+  records.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+  if (stats.in + stats.breakOut + stats.breakIn + stats.out > 0) save();
+  renderBiometrics();
+  return stats;
+}
+
+if ($('zkAttLogInput')) {
+  $('zkAttLogInput').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const stats = importZktecoAttLog(reader.result, {
+        date: $('zkImportDate') ? $('zkImportDate').value : ymd(new Date()),
+        allDates: Boolean($('zkImportAllDates') && $('zkImportAllDates').checked),
+        useState: Boolean(!$('zkUsePunchState') || $('zkUsePunchState').checked)
+      });
+      const el = $('zkImportMsg');
+      if (el) {
+        const unl = Array.from(stats.unlinkedIds);
+        el.innerHTML = '✔ Imported <b>' + esc(f.name) + '</b> (' + stats.total + ' row(s)): ' +
+          '<b>' + stats.in + '</b> Time In, <b>' + stats.breakOut + '</b> Break Out, <b>' + stats.breakIn + '</b> Break In, <b>' + stats.out + '</b> Time Out' +
+          ' • Duplicates skipped: <b>' + stats.duplicate + '</b>' +
+          (stats.cooldown ? ' • Cooldown skipped: <b>' + stats.cooldown + '</b>' : '') +
+          (unl.length ? '<br><span style="color:#92400e">⚠️ Unlinked uFace800 User ID(s): <b>' + esc(unl.slice(0, 20).join(', ')) + '</b> — i-link sa Enroll panel sa itaas o sa CSV Masterlist.</span>' : '');
+        el.style.background = '#e9f6ee';
+        el.style.borderColor = '#2e8b57';
+        el.style.color = '#17633d';
+        el.classList.remove('hidden');
+      }
+      if ($('bioZkImportDetails')) $('bioZkImportDetails').open = true;
+    };
+    reader.readAsText(f);
+    e.target.value = '';
+  });
+}
 
 renderDocControlHeader();
 $('mhcLogo').src=LOGO;$('agency').onchange=()=>{$('agencyOtherWrap').classList.toggle('hidden',$('agency').value!=='Others')};$('area').onchange=()=>{$('areaOtherWrap').classList.toggle('hidden',$('area').value!=='Others')};renderRecords();
