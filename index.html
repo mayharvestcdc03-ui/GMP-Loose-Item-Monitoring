@@ -87,6 +87,32 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 .face-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
 .face-controls button{font-size:12.5px;font-weight:700;padding:8px 11px}
 .face-manual-box{margin-top:10px;padding:10px 12px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px}
+.face-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding:6px;background:#edf5ef;border:1px solid #cfe3d5;border-radius:11px}
+.face-subtab{flex:1;min-width:190px;padding:11px 14px;border-radius:8px;border:1.5px solid transparent;background:transparent;color:#124d35;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.face-subtab.active{background:#176b45;color:#fff;box-shadow:0 2px 8px rgba(23,107,69,.25)}
+.face-subtab-badge{padding:2px 8px;border-radius:999px;font-size:11.5px;background:rgba(18,77,53,.12);color:#124d35}
+.face-subtab.active .face-subtab-badge{background:rgba(255,255,255,.22);color:#fff}
+.face-enroll-panel{background:#f7fbf8;border:1.5px solid #2e8b57;border-radius:12px;padding:14px}
+.face-step-hdr{font-size:12.5px;font-weight:800;color:#124d35;text-transform:uppercase;letter-spacing:.4px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.face-dir-filters{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.face-dir-pill{padding:5px 10px;border-radius:999px;border:1px solid #cfe3d5;background:#fff;color:#23563d;font-size:12px;font-weight:700;cursor:pointer}
+.face-dir-pill.active{background:#176b45;color:#fff;border-color:#176b45}
+.face-dir-list{max-height:210px;overflow-y:auto;border:1px solid #cfe3d5;border-radius:9px;background:#fff;display:flex;flex-direction:column}
+.face-dir-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:0;border-bottom:1px solid #edf2ee;cursor:pointer;text-align:left;background:#fff;color:var(--ink);border-radius:0;font-weight:400;width:100%}
+.face-dir-item:last-child{border-bottom:none}
+.face-dir-item:hover{background:#f2faf5}
+.face-dir-item.selected{background:#e3f5ea;border-left:4px solid #176b45;padding-left:8px}
+.face-selected-box{background:#fff;border:1.5px solid #b7d6c2;border-radius:10px;padding:11px 12px;margin-top:10px}
+.face-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0}
+.face-shot-pill{padding:7px 8px;border-radius:8px;border:1.5px dashed #b7d6c2;background:#f9fcfa;text-align:center;font-size:11.5px;font-weight:700;color:#4b5563}
+.face-shot-pill.done{border-style:solid;border-color:#16a34a;background:#e9f7ef;color:#14532d}
+.face-shot-pill.next{border-style:solid;border-color:#d97706;background:#fffbeb;color:#92400e}
+.face-live-cue{padding:8px 10px;border-radius:8px;font-size:12.5px;font-weight:700;margin-bottom:8px;background:#eef2f6;color:#334155;border:1px solid #cbd5e1}
+.face-live-cue.ok{background:#e9f7ef;color:#14532d;border-color:#86efac}
+.face-live-cue.warn{background:#fffbeb;color:#92400e;border-color:#fcd34d}
+.face-consent-box{margin:8px 0;padding:8px 10px;border-radius:8px;border:1.5px solid #cfe3d5;background:#fff;font-size:12px;display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.face-consent-box.warn{border-color:#e11d48;background:#fff1f2}
+.face-quick-add{margin:8px 0 10px;padding:11px;border-radius:9px;background:#fff;border:1.5px solid #2e8b57}
 @media print{#biometrics .no-print{display:none!important}}
 </style>
 </head>
@@ -168,12 +194,10 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="panel">
   <div class="bio-head">
     <div>
-      <h2 style="margin:0">📷 Facial Recognition Kiosk (Touchless)</h2>
-      <p class="muted" style="margin:3px 0 0">Tumingin lang sa camera ng <b>Samsung Galaxy Tab A11</b> para sa automatic <b>Time In • Break Out • Break In • Time Out</b> — walang cable, walang biometrics device!</p>
+      <h2 style="margin:0">📷 Facial Recognition Kiosk</h2>
+      <p class="muted" style="margin:3px 0 0">Tumingin lang sa camera ng <b>Samsung Galaxy Tab A11</b> para sa automatic <b>Time In • Break Out • Break In • Time Out</b>.</p>
     </div>
     <div class="bio-badges no-print">
-      <span class="bio-pill" id="bioHidBadge">🟢 USB Scanner Ready</span>
-      <button type="button" class="small secondary" id="bioBridgeBtn" onclick="toggleBioBridge()" title="Connect sa local biometric-bridge.js (127.0.0.1:4371)">⚪ Bridge Off</button>
       <button type="button" class="small secondary" id="bioSoundBtn" onclick="toggleBioSound()">🔊 Sound ON</button>
       <label class="check" style="margin:0;font-size:12px;gap:5px;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:4px 8px">
         <span>Cooldown:</span>
@@ -187,14 +211,10 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
     </div>
   </div>
 
-  <div class="bio-modes no-print" id="bioModeBar">
-    <button type="button" class="bio-mode active" data-bmode="auto" onclick="setBioMode('auto')">⚡ Auto (Smart Sequence)</button>
-    <button type="button" class="bio-mode" data-bmode="in" onclick="setBioMode('in')">🟢 Time In [F1]</button>
-    <button type="button" class="bio-mode" data-bmode="breakOut" onclick="setBioMode('breakOut')">☕ Break Out [F2]</button>
-    <button type="button" class="bio-mode" data-bmode="breakIn" onclick="setBioMode('breakIn')">🔙 Break In [F3]</button>
-    <button type="button" class="bio-mode" data-bmode="out" onclick="setBioMode('out')">🚪 Time Out [F4]</button>
+  <div class="face-subtabs no-print">
+    <button type="button" id="btnFaceViewScan" class="face-subtab active" onclick="setFaceUiView('scan')">📷 Face Kiosk (Scan In/Out)</button>
+    <button type="button" id="btnFaceViewEnroll" class="face-subtab" onclick="setFaceUiView('enroll')">👤 Register / Enroll Face <span id="faceEnrollCountTop" class="face-subtab-badge">0 / 0</span></button>
   </div>
-  <p class="muted no-print" style="margin:0 0 10px;font-size:12.5px"><b>Smart Sequence:</b> 1st tap = Time In (Pending Verification para sa 1-click Allow Enter ng Line Inspector) → 2nd tap = Break Out → 3rd tap = Break In → 4th tap = Time Out. Suportado rin ang prefixes (<b>IN:</b>, <b>BOUT:</b>, <b>BIN:</b>, <b>OUT:</b>) at ZKTeco suffixes (<b>|0</b>, <b>|1</b>, <b>|2</b>, <b>|3</b>).</p>
 
   <div class="face-grid">
     <div class="no-print">
@@ -204,7 +224,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
         <div class="face-placeholder" id="facePlaceholder">
           <div style="font-size:42px;margin-bottom:6px">📷</div>
           <div style="font-weight:700;color:#fff;margin-bottom:4px">Face Recognition Camera Off</div>
-          <div style="font-size:12px;max-width:260px">I-click ang <b>▶ Start Face Camera</b> sa ibaba para simulan ang touchless scanning sa Samsung Galaxy Tab A11.</div>
+          <div style="font-size:12px;max-width:260px">I-click ang <b>▶ Start Face Camera</b> sa ibaba para mag-scan o mag-register ng mukha sa Samsung Galaxy Tab A11.</div>
         </div>
         <div class="face-status-bar">
           <span class="face-status-pill" id="faceStatusPill">⚪ Camera Off</span>
@@ -225,99 +245,161 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
     </div>
 
     <div>
-      <div id="bioResultCard" class="bio-card" style="margin-top:0">
-        <div style="font-weight:700;font-size:16px;color:#124d35">Ready para sa Face Scan…</div>
-        <div class="muted" style="margin-top:4px">1. I-enroll muna ang mukha ng empleyado (1–3 shots, mas maganda kung suot ang hairnet).<br>2. I-click ang <b>▶ Start Face Camera</b>.<br>3. Tumingin lang sa camera — automatic nang maglo-log ng <b>Time In → Break Out → Break In → Time Out</b>!</div>
+      <div id="faceScanPane">
+        <div class="bio-modes no-print" id="bioModeBar">
+          <button type="button" class="bio-mode active" data-bmode="auto" onclick="setBioMode('auto')">⚡ Auto (Smart Sequence)</button>
+          <button type="button" class="bio-mode" data-bmode="in" onclick="setBioMode('in')">🟢 Time In [F1]</button>
+          <button type="button" class="bio-mode" data-bmode="breakOut" onclick="setBioMode('breakOut')">☕ Break Out [F2]</button>
+          <button type="button" class="bio-mode" data-bmode="breakIn" onclick="setBioMode('breakIn')">🔙 Break In [F3]</button>
+          <button type="button" class="bio-mode" data-bmode="out" onclick="setBioMode('out')">🚪 Time Out [F4]</button>
+        </div>
+        <p class="muted no-print" style="margin:0 0 10px;font-size:12px"><b>Smart Sequence:</b> 1st = Time In (Pending Verification) → 2nd = Break Out → 3rd = Break In → 4th = Time Out.</p>
+
+        <div id="bioResultCard" class="bio-card" style="margin-top:0">
+          <div style="font-weight:700;font-size:16px;color:#124d35">Ready para sa Face Scan…</div>
+          <div class="muted" style="margin-top:4px">1. Kung bago ang empleyado, i-tap ang <b>👤 Register / Enroll Face</b> sa itaas.<br>2. I-click ang <b>▶ Start Face Camera</b>.<br>3. Tumingin lang sa camera — automatic nang maglo-log ng <b>Time In → Break Out → Break In → Time Out</b>!</div>
+        </div>
+
+        <div class="face-manual-box no-print">
+          <div style="font-size:12px;font-weight:700;color:#124d35;margin-bottom:6px">⌨️ Quick Manual / RFID Fallback (optional):</div>
+          <div class="bio-scan-bar">
+            <input id="bioScanInput" class="bio-scan-input" style="font-size:15px!important;padding:9px 12px!important;min-width:160px" placeholder="Employee No. / Card ID + Enter..." autocomplete="off">
+            <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:13.5px;font-weight:700;padding:9px 14px">✔ Log</button>
+            <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:12.5px;font-weight:700;padding:9px 10px" title="Windows Hello Fingerprint">🔐</button>
+            <button type="button" id="btnBioUndo" class="secondary" onclick="undoLastBioTap()" disabled style="font-size:12.5px;font-weight:700;padding:9px 10px">↩ Undo</button>
+          </div>
+        </div>
       </div>
 
-      <div class="face-manual-box no-print">
-        <div style="font-size:12px;font-weight:700;color:#124d35;margin-bottom:6px">⌨️ Quick Manual / RFID Fallback (optional):</div>
-        <div class="bio-scan-bar">
-          <input id="bioScanInput" class="bio-scan-input" style="font-size:15px!important;padding:9px 12px!important;min-width:160px" placeholder="Employee No. / Card ID + Enter..." autocomplete="off">
-          <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:13.5px;font-weight:700;padding:9px 14px">✔ Log</button>
-          <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:12.5px;font-weight:700;padding:9px 10px" title="Windows Hello Fingerprint">🔐</button>
-          <button type="button" id="btnBioUndo" class="secondary" onclick="undoLastBioTap()" disabled style="font-size:12.5px;font-weight:700;padding:9px 10px">↩ Undo</button>
+      <div id="faceEnrollPane" class="hidden no-print">
+        <div class="face-enroll-panel">
+          <div class="face-step-hdr">
+            <span>1. Piliin ang Empleyado</span>
+            <button type="button" class="small" onclick="toggleQuickAddEmployee()" style="text-transform:none;letter-spacing:0">➕ Bagong Empleyado</button>
+          </div>
+          <input type="hidden" id="faceEnrollEmp">
+          <input id="faceDirSearch" placeholder="🔍 Maghanap ng pangalan, Emp No., o agency..." autocomplete="off" oninput="renderFaceDirectory()">
+
+          <div id="faceQuickAddBox" class="face-quick-add hidden">
+            <div style="font-size:12.5px;font-weight:800;color:#124d35;margin-bottom:8px">➕ Quick Add Bagong Empleyado sa Masterlist</div>
+            <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+              <div class="field"><label>Employee No.</label><input id="qaEmpNo" placeholder="e.g. MHC-0123" autocomplete="off"></div>
+              <div class="field"><label>Full Name *</label><input id="qaName" placeholder="Buong pangalan" autocomplete="off"></div>
+              <div class="field"><label>Company / Agency *</label><select id="qaAgency"><option value="">Select company / agency</option><option>Workbridge</option><option>Top Jinzai</option><option>Multi Career</option><option>Direct</option><option>Others</option></select></div>
+              <div class="field"><label>Area *</label><select id="qaArea"><option value="">Select area</option><option>Basic-Hanging</option><option>Basic-Dirty</option><option>Basic-By product</option><option>Basic-Clean</option><option>Further</option><option>CCM</option><option>Blast-Layering</option><option>Blast-Harvesting</option><option>Warehouse</option><option>PLI</option><option>Engineering and Maintenance</option><option>Admin</option><option>SMFI</option><option>Others</option></select></div>
+              <div class="field"><label>Shift *</label><select id="qaShift"><option value="">Select shift</option><option>Day Shift</option><option>Mid Shift</option><option>Night Shift</option></select></div>
+              <div class="field"><label>Dress Code</label><select id="qaDress"><option value="">Select assigned dress code</option><option>Production Uniform</option><option>Warehouse Uniform</option><option>Team Leader</option><option>PLI</option><option>Blast Operation</option><option>Engineering and Maintenance</option><option>Visitor / Contractor PPE</option><option>Other (specify in remarks)</option></select></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+              <button type="button" class="small" onclick="saveQuickAddEmployee()" style="flex:1;min-width:160px;padding:9px 12px">💾 Save &amp; Select Employee</button>
+              <button type="button" class="small secondary" onclick="toggleQuickAddEmployee(false)" style="padding:9px 12px">Cancel</button>
+            </div>
+          </div>
+
+          <div class="face-dir-filters">
+            <button type="button" class="face-dir-pill active" data-fdir="all" onclick="setFaceDirFilter('all')">Lahat (0)</button>
+            <button type="button" class="face-dir-pill" data-fdir="pending" onclick="setFaceDirFilter('pending')">Hindi pa Enrolled (0)</button>
+            <button type="button" class="face-dir-pill" data-fdir="enrolled" onclick="setFaceDirFilter('enrolled')">Enrolled ✅ (0)</button>
+          </div>
+
+          <div id="faceDirList" class="face-dir-list"></div>
+
+          <div class="face-selected-box">
+            <div class="face-step-hdr" style="margin-bottom:6px">
+              <span>2. I-capture ang Mukha (Safe Enroll Mode)</span>
+            </div>
+            <div id="faceSelectedBanner" style="font-size:13px;color:#374151">Pumili muna ng empleyado sa listahan sa itaas.</div>
+            <div class="muted" id="faceEnrollHint" style="margin-top:2px;font-size:11.5px"></div>
+
+            <div class="face-shots">
+              <div class="face-shot-pill" id="faceShot1">① Nakaharap</div>
+              <div class="face-shot-pill" id="faceShot2">② Bahagyang Kaliwa</div>
+              <div class="face-shot-pill" id="faceShot3">③ Bahagyang Kanan</div>
+            </div>
+
+            <div id="faceLiveCue" class="face-live-cue">⚪ Camera Off — I-click ang Capture o Start Camera</div>
+
+            <label class="face-consent-box" id="faceConsentBox">
+              <input type="checkbox" id="faceConsentChk" style="width:18px;height:18px;flex:none;margin-top:2px" onchange="clearFaceConsentWarn()">
+              <span>Pumapayag ang empleyado na i-save ang <b>numerical face template</b> (walang raw photo na itinatago) para sa GMP monitoring alinsunod sa <b>RA 10173 Data Privacy Act</b>.</span>
+            </label>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch">
+              <button type="button" id="btnCaptureFaceShot" onclick="captureFaceEnrollment()" style="flex:1;min-width:155px;padding:11px 14px;font-size:14px">📸 Capture Shot (1/3)</button>
+              <button type="button" id="btnAutoCaptureFace" class="secondary" onclick="autoCaptureThreeShots()" style="padding:11px 12px;font-size:13px">⚡ Auto 3-Shot</button>
+              <button type="button" id="btnClearFaceShot" class="danger" onclick="clearEmployeeFace()" style="padding:11px 12px;font-size:13px" title="Burahin ang face template (RA 10173)" disabled>🗑️</button>
+            </div>
+            <div id="faceEnrollMsg" class="note hidden" style="margin-top:8px;margin-bottom:0;font-weight:700"></div>
+          </div>
+          <p class="muted" style="margin:8px 0 0;font-size:11.5px"><b>Tip:</b> Mas accurate kung suot ang hairnet/PPE sa maliwanag na lugar. Habang nasa <b>Register / Enroll Face</b>, naka-pause ang auto-logging para hindi mag-log ng Time In habang nagpi-picture.</p>
         </div>
       </div>
     </div>
   </div>
 
-  <details id="faceEnrollDetails" class="no-print" open style="margin-top:10px;background:#e9f7ef;border:1.5px solid #2e8b57;border-radius:10px;padding:10px 12px">
-    <summary style="cursor:pointer;font-weight:700;color:#124d35">📸 Enroll Employee Face (1–3 Samples — Kasama ang may Hairnet) <span id="faceEnrollCountTop" class="muted" style="font-weight:400"></span></summary>
-    <div class="grid" style="margin-top:10px;align-items:flex-end">
-      <div class="field">
-        <label>Piliin ang Employee (from Masterlist) *</label>
-        <input id="faceEnrollEmp" list="spList" placeholder="I-type ang pangalan o Employee No..." autocomplete="off" oninput="updateFaceEnrollHint()">
-        <div class="muted" id="faceEnrollHint" style="margin-top:3px;font-size:11.5px"></div>
-      </div>
-      <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" onclick="captureFaceEnrollment()" style="flex:1;min-width:170px;font-weight:700;padding:10px 14px">📸 Capture Face Sample</button>
-        <button type="button" class="danger" onclick="clearEmployeeFace()" style="font-weight:700;padding:10px 12px" title="Burahin ang face template (RA 10173)">🗑️ Clear Face</button>
-      </div>
+  <details id="bioLegacyDetails" class="no-print" style="margin-top:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px">
+    <summary style="cursor:pointer;font-weight:700;color:#334155">⚙️ Advanced / Legacy Options (RFID Card, USB Fingerprint, ZKTeco uFace800 Import)</summary>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
+      <span class="bio-pill" id="bioHidBadge">🟢 USB Scanner Ready</span>
+      <button type="button" class="small secondary" id="bioBridgeBtn" onclick="toggleBioBridge()" title="Connect sa local biometric-bridge.js (127.0.0.1:4371)">⚪ Bridge Off</button>
     </div>
-    <label class="check" style="margin-top:8px;font-size:12.5px">
-      <input type="checkbox" id="faceConsentChk">
-      <span>Pumapayag ang empleyado na i-save ang <b>numerical face template</b> (walang raw photo na itinatago) para sa GMP monitoring lamang alinsunod sa <b>RA 10173 Data Privacy Act</b>.</span>
-    </label>
-    <div id="faceEnrollMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
-    <p class="muted" style="margin:6px 0 0;font-size:12px"><b>Tip para accurate:</b> Mag-capture ng 2–3 samples bawat empleyado (nakaharap, bahagyang kaliwa/kanan, suot ang hairnet/PPE sa maliwanag na lugar). Automatic na naka-sync sa Cloud ang lahat ng enrolled faces.</p>
-  </details>
 
-  <details id="bioEnrollDetails" class="no-print" style="margin-top:14px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
-    <summary style="cursor:pointer;font-weight:700;color:#124d35">🔗 Enroll / Link Biometric ID, RFID Card, o Windows Hello Fingerprint sa Employee</summary>
-    <div class="grid" style="margin-top:10px;align-items:flex-end">
-      <div class="field">
-        <label>Piliin ang Employee (from Masterlist) *</label>
-        <input id="bioEnrollEmp" list="spList" placeholder="I-type ang pangalan o piliin..." autocomplete="off">
+    <details id="bioEnrollDetails" class="no-print" style="margin-top:10px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
+      <summary style="cursor:pointer;font-weight:700;color:#124d35">🔗 Enroll / Link Biometric ID, RFID Card, o Windows Hello Fingerprint sa Employee</summary>
+      <div class="grid" style="margin-top:10px;align-items:flex-end">
+        <div class="field">
+          <label>Piliin ang Employee (from Masterlist) *</label>
+          <input id="bioEnrollEmp" list="spList" placeholder="I-type ang pangalan o piliin..." autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Biometric / RFID Card ID</label>
+          <input id="bioEnrollCode" placeholder="I-tap ang card o i-type ang Bio ID..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveBioEnroll();}">
+        </div>
+        <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" onclick="saveBioEnroll()" style="flex:1;min-width:140px;font-weight:700">💾 Save Card / Bio ID</button>
+          <button type="button" class="secondary" onclick="enrollWinHelloFingerprint()" style="flex:1;min-width:160px;font-weight:700">🔐 Enroll Fingerprint</button>
+        </div>
       </div>
-      <div class="field">
-        <label>Biometric / RFID Card ID</label>
-        <input id="bioEnrollCode" placeholder="I-tap ang card o i-type ang Bio ID..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveBioEnroll();}">
-      </div>
-      <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" onclick="saveBioEnroll()" style="flex:1;min-width:140px;font-weight:700">💾 Save Card / Bio ID</button>
-        <button type="button" class="secondary" onclick="enrollWinHelloFingerprint()" style="flex:1;min-width:160px;font-weight:700">🔐 Enroll Fingerprint</button>
-      </div>
-    </div>
-    <div id="bioEnrollMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
-    <p class="muted" style="margin:6px 0 0;font-size:12px"><b>Tip:</b> Para sa USB Fingerprint Reader na may sariling SDK (hal. ZKTeco Live20R / DigitalPersona), i-run ang <code>node biometric-bridge.js</code> sa entrance PC at i-click ang <b>Bridge Off</b> button sa itaas.</p>
-  </details>
+      <div id="bioEnrollMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
+      <p class="muted" style="margin:6px 0 0;font-size:12px"><b>Tip:</b> Para sa USB Fingerprint Reader na may sariling SDK (hal. ZKTeco Live20R / DigitalPersona), i-run ang <code>node biometric-bridge.js</code> sa entrance PC at i-click ang <b>Bridge Off</b> button sa itaas.</p>
+    </details>
 
-  <details id="bioZkImportDetails" class="no-print" style="margin-top:10px;background:#f0f7ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px">
-    <summary style="cursor:pointer;font-weight:700;color:#1e3a8a">📥 Import ZKTeco uFace800 AttLog (USB Flash Drive: attlog.dat / .txt / .csv)</summary>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px">
-      <div class="field" style="min-width:160px">
-        <label>Filter Date</label>
-        <input type="date" id="zkImportDate">
+    <details id="bioZkImportDetails" class="no-print" style="margin-top:10px;background:#f0f7ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px">
+      <summary style="cursor:pointer;font-weight:700;color:#1e3a8a">📥 Import ZKTeco uFace800 AttLog (USB Flash Drive: attlog.dat / .txt / .csv)</summary>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:10px">
+        <div class="field" style="min-width:160px">
+          <label>Filter Date</label>
+          <input type="date" id="zkImportDate">
+        </div>
+        <label class="check" style="margin:0 0 6px;font-size:12.5px">
+          <input type="checkbox" id="zkImportAllDates"> Import lahat ng dates sa file
+        </label>
+        <label class="check" style="margin:0 0 6px;font-size:12.5px">
+          <input type="checkbox" id="zkUsePunchState" checked> Gamitin ang uFace800 In/Out/Break key (Smart Auto kung wala)
+        </label>
+        <input type="file" id="zkAttLogInput" accept=".dat,.txt,.csv" style="display:none">
+        <button type="button" onclick="if($('zkAttLogInput'))$('zkAttLogInput').click()" style="background:#1d4ed8;color:#fff;font-weight:700;padding:9px 16px">📂 Upload ZKTeco attlog.dat / .csv</button>
       </div>
-      <label class="check" style="margin:0 0 6px;font-size:12.5px">
-        <input type="checkbox" id="zkImportAllDates"> Import lahat ng dates sa file
-      </label>
-      <label class="check" style="margin:0 0 6px;font-size:12.5px">
-        <input type="checkbox" id="zkUsePunchState" checked> Gamitin ang uFace800 In/Out/Break key (Smart Auto kung wala)
-      </label>
-      <input type="file" id="zkAttLogInput" accept=".dat,.txt,.csv" style="display:none">
-      <button type="button" onclick="if($('zkAttLogInput'))$('zkAttLogInput').click()" style="background:#1d4ed8;color:#fff;font-weight:700;padding:9px 16px">📂 Upload ZKTeco attlog.dat / .csv</button>
-    </div>
-    <div id="zkImportMsg" class="note hidden" style="margin-top:8px;font-weight:600"></div>
-    <p class="muted" style="margin:6px 0 0;font-size:12px">Sa <b>uFace800</b>: <i>Menu → USB Manager → Download AttLog</i> → isaksak ang USB-C flash drive sa <b>Samsung Galaxy Tab A11</b> → i-upload ang <code>1_attlog.dat</code>. Automatic na dini-deduplicate para hindi dumoble ang records kapag inulit ang upload.</p>
-  </details>
+      <div id="zkImportMsg" class="note hidden" style="margin-top:8px;font-weight:600"></div>
+      <p class="muted" style="margin:6px 0 0;font-size:12px">Sa <b>uFace800</b>: <i>Menu → USB Manager → Download AttLog</i> → isaksak ang USB-C flash drive sa <b>Samsung Galaxy Tab A11</b> → i-upload ang <code>1_attlog.dat</code>. Automatic na dini-deduplicate para hindi dumoble ang records kapag inulit ang upload.</p>
+    </details>
 
-  <details class="no-print" style="margin-top:10px;background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px">
-    <summary style="cursor:pointer;font-weight:700;color:#374151">📱 Gabay: Paano I-connect ang ZKTeco uFace800 sa Samsung Galaxy Tab A11</summary>
-    <div style="font-size:12.5px;line-height:1.55;margin-top:8px;color:#1f2937">
-      <p style="margin:0 0 6px"><b>Option A — Live Auto-Sync (Recommended, Wireless sa Tablet):</b></p>
-      <ol style="margin:0 0 10px;padding-left:20px">
-        <li>Siguraduhing nakakabit sa plant LAN / Wi-Fi ang <b>ZKTeco uFace800</b> (<i>Menu → Comm. → Ethernet</i>, tingnan ang IP hal. <code>192.168.1.201</code>, port <code>4370</code>).</li>
-        <li>Sa isang Windows PC sa parehong network, i-double-click ang <code>zkteco-sync\START_ZKTECO_SYNC.bat</code> (automatic itong nag-iinstall ng driver sa unang bukas).</li>
-        <li>Bawat face/fingerprint tap sa uFace800 ay <b>automatic nang papasok sa Supabase Cloud</b> at lalabas agad sa <b>Samsung Galaxy Tab A11</b> (walang kailangang cable sa tablet!).</li>
-      </ol>
-      <p style="margin:0 0 4px"><b>Option B — Walang PC (USB Flash Drive):</b></p>
-      <ol style="margin:0;padding-left:20px">
-        <li>Sa uFace800: <i>Menu → USB Manager → Download AttLog</i>.</li>
-        <li>Isaksak ang USB-C flash drive sa Samsung Galaxy Tab A11 at i-upload ang <code>1_attlog.dat</code> sa box sa itaas.</li>
-      </ol>
-    </div>
+    <details class="no-print" style="margin-top:10px;background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px">
+      <summary style="cursor:pointer;font-weight:700;color:#374151">📱 Gabay: Paano I-connect ang ZKTeco uFace800 sa Samsung Galaxy Tab A11</summary>
+      <div style="font-size:12.5px;line-height:1.55;margin-top:8px;color:#1f2937">
+        <p style="margin:0 0 6px"><b>Option A — Live Auto-Sync (Recommended, Wireless sa Tablet):</b></p>
+        <ol style="margin:0 0 10px;padding-left:20px">
+          <li>Siguraduhing nakakabit sa plant LAN / Wi-Fi ang <b>ZKTeco uFace800</b> (<i>Menu → Comm. → Ethernet</i>, tingnan ang IP hal. <code>192.168.1.201</code>, port <code>4370</code>).</li>
+          <li>Sa isang Windows PC sa parehong network, i-double-click ang <code>zkteco-sync\START_ZKTECO_SYNC.bat</code> (automatic itong nag-iinstall ng driver sa unang bukas).</li>
+          <li>Bawat face/fingerprint tap sa uFace800 ay <b>automatic nang papasok sa Supabase Cloud</b> at lalabas agad sa <b>Samsung Galaxy Tab A11</b> (walang kailangang cable sa tablet!).</li>
+        </ol>
+        <p style="margin:0 0 4px"><b>Option B — Walang PC (USB Flash Drive):</b></p>
+        <ol style="margin:0;padding-left:20px">
+          <li>Sa uFace800: <i>Menu → USB Manager → Download AttLog</i>.</li>
+          <li>Isaksak ang USB-C flash drive sa Samsung Galaxy Tab A11 at i-upload ang <code>1_attlog.dat</code> sa box sa itaas.</li>
+        </ol>
+      </div>
+    </details>
   </details>
 </div>
 
@@ -2141,8 +2223,10 @@ function spRender(){
   });
   const shown=filtered.slice(0,300);
   $('spManage').innerHTML=filtered.length
-    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Bio / Card ID</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td>'+esc(x.bioId||'—')+(x.webauthnCredId?' 🔐':'')+(Array.isArray(x.faceDescriptors)&&x.faceDescriptors.length?' <span class="status verified" style="font-size:10px;padding:1px 6px">📷 Face ('+x.faceDescriptors.length+')</span>':'')+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
+    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Bio / Card ID</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td>'+esc(x.bioId||'—')+(x.webauthnCredId?' 🔐':'')+(Array.isArray(x.faceDescriptors)&&x.faceDescriptors.length?' <span class="status verified" style="font-size:10px;padding:1px 6px">📷 Face ('+x.faceDescriptors.length+')</span>':'')+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><div style="display:flex;gap:4px;flex-wrap:nowrap"><button type="button" class="small secondary" onclick="openFaceEnrollForIndex('+idx+')" title="Register / Enroll Face">📷 Face</button><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></div></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
     : (SP.length?'<p class="muted">Walang match sa search mo.</p>':'<p class="muted">No saved personnel yet. Mag-upload ng CSV masterlist o mag-submit ng registration.</p>');
+  if (typeof updateFaceEnrolledBadges === 'function') updateFaceEnrolledBadges();
+  if (typeof renderFaceDirectory === 'function') renderFaceDirectory();
 }
 
 window.spRemove=i=>{
@@ -2810,6 +2894,7 @@ function renderBioCard(cls, heading, bodyHtml){
 }
 
 window.prefillBioEnroll = function(code){
+  if ($('bioLegacyDetails')) $('bioLegacyDetails').open = true;
   if ($('bioEnrollDetails')) $('bioEnrollDetails').open = true;
   if ($('bioEnrollCode')) $('bioEnrollCode').value = code || '';
   if ($('bioEnrollEmp')) $('bioEnrollEmp').focus();
@@ -3448,10 +3533,37 @@ if (!Number.isFinite(faceThreshold) || faceThreshold < 0.3 || faceThreshold > 0.
 let faceLastStableKey = '';
 let faceStableFrames = 0;
 let faceCooldownUi = {}; // { empKey: timestampMs } 5-second pause so employee can step back
+let faceUiView = 'scan'; // 'scan' | 'enroll'
+let faceDirFilter = 'all'; // 'all' | 'pending' | 'enrolled'
+let faceSelectedEmpKey = '';
+let faceAutoCapturing = false;
+let faceEnrollAbort = false;
+
+function getEmpStableKey(emp){
+  if (!emp) return '';
+  return normEmpNo(emp.empNo) ? ('no:' + normEmpNo(emp.empNo)) : ('nm:' + spKey(emp.name));
+}
+
+function getSelectedFaceEnrollEmployee(){
+  if (faceSelectedEmpKey) {
+    const byKey = SP.find(p => getEmpStableKey(p) === faceSelectedEmpKey);
+    if (byKey) return byKey;
+  }
+  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
+  if (!raw) return null;
+  return SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw) || null;
+}
 
 function setFaceStatus(text){
   const el = $('faceStatusPill');
   if (el) el.textContent = text;
+}
+
+function setFaceLiveCue(text, mode){
+  const el = $('faceLiveCue');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'face-live-cue' + (mode ? (' ' + mode) : '');
 }
 
 function getEnrolledFaceEmployees(){
@@ -3462,7 +3574,7 @@ function updateFaceEnrolledBadges(){
   const enrolled = getEnrolledFaceEmployees().length;
   const total = SP.length;
   if ($('faceEnrolledPill')) $('faceEnrolledPill').textContent = enrolled + ' Enrolled';
-  if ($('faceEnrollCountTop')) $('faceEnrollCountTop').textContent = '(' + enrolled + ' / ' + total + ' employees enrolled)';
+  if ($('faceEnrollCountTop')) $('faceEnrollCountTop').textContent = enrolled + ' / ' + total;
 }
 
 function findBestFaceMatch(queryDesc, enrolledList, threshold){
@@ -3531,12 +3643,189 @@ function ensureFaceApiLoaded(){
 
 function syncFaceControlsUi(){
   if ($('btnFaceToggle')) $('btnFaceToggle').textContent = faceRunning ? '⏹ Stop Camera' : '▶ Start Face Camera';
-  if ($('btnFaceAutoLog')) $('btnFaceAutoLog').textContent = faceAutoLog ? '⚡ Auto-Log: ON' : '✋ Auto-Log: OFF';
+  if ($('btnFaceAutoLog')) {
+    $('btnFaceAutoLog').textContent = faceAutoLog ? '⚡ Auto-Log: ON' : '✋ Auto-Log: OFF';
+    $('btnFaceAutoLog').classList.toggle('hidden', faceUiView === 'enroll');
+  }
   if ($('faceThreshold')) $('faceThreshold').value = String(faceThreshold);
   if ($('faceVideo')) $('faceVideo').classList.toggle('mirror', faceFacingMode === 'user');
   if ($('facePlaceholder')) $('facePlaceholder').classList.toggle('hidden', faceRunning);
   updateFaceEnrolledBadges();
 }
+
+window.setFaceUiView = function(view){
+  const next = view === 'enroll' ? 'enroll' : 'scan';
+  if (faceUiView === 'enroll' && next !== 'enroll') {
+    faceEnrollAbort = true;
+  }
+  faceUiView = next;
+  if ($('btnFaceViewScan')) $('btnFaceViewScan').classList.toggle('active', next === 'scan');
+  if ($('btnFaceViewEnroll')) $('btnFaceViewEnroll').classList.toggle('active', next === 'enroll');
+  if ($('faceScanPane')) $('faceScanPane').classList.toggle('hidden', next !== 'scan');
+  if ($('faceEnrollPane')) $('faceEnrollPane').classList.toggle('hidden', next !== 'enroll');
+  if ($('btnFaceAutoLog')) $('btnFaceAutoLog').classList.toggle('hidden', next === 'enroll');
+  faceLastStableKey = '';
+  faceStableFrames = 0;
+  if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+  if (faceRunning) {
+    setFaceStatus(next === 'enroll' ? '🟢 Enroll Mode' : '🟢 Scanning...');
+  } else if (next === 'enroll') {
+    setFaceLiveCue('⚪ Camera Off — I-click ang Capture o Start Camera', '');
+  }
+  renderFaceDirectory();
+  updateFaceEnrollPanel();
+};
+
+window.openFaceEnrollForIndex = function(idx){
+  if (!SP[idx]) return;
+  showTab('biometrics');
+  setFaceUiView('enroll');
+  selectFaceEnrollEmployee(idx);
+  const sec = $('biometrics');
+  if (sec && typeof sec.scrollIntoView === 'function') {
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+};
+
+window.setFaceDirFilter = function(filter){
+  faceDirFilter = (filter === 'pending' || filter === 'enrolled') ? filter : 'all';
+  document.querySelectorAll('.face-dir-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.fdir === faceDirFilter);
+  });
+  renderFaceDirectory();
+};
+
+window.renderFaceDirectory = function(){
+  const listEl = $('faceDirList');
+  if (!listEl) return;
+  const totalCount = SP.length;
+  const enrolledCount = SP.filter(p => Array.isArray(p.faceDescriptors) && p.faceDescriptors.length > 0).length;
+  const pendingCount = totalCount - enrolledCount;
+  document.querySelectorAll('.face-dir-pill').forEach(btn => {
+    const f = btn.dataset.fdir;
+    if (f === 'all') btn.textContent = 'Lahat (' + totalCount + ')';
+    else if (f === 'pending') btn.textContent = 'Hindi pa Enrolled (' + pendingCount + ')';
+    else if (f === 'enrolled') btn.textContent = 'Enrolled ✅ (' + enrolledCount + ')';
+    btn.classList.toggle('active', f === faceDirFilter);
+  });
+
+  if (!SP.length) {
+    listEl.innerHTML = '<div style="padding:14px;text-align:center;font-size:12.5px;color:#4b5563">Wala pang empleyado sa Masterlist.<br><button type="button" class="small" style="margin-top:8px" onclick="toggleQuickAddEmployee(true)">➕ Magdagdag ng Empleyado</button></div>';
+    return;
+  }
+
+  const q = ($('faceDirSearch') ? $('faceDirSearch').value : '').trim().toLowerCase();
+  const rows = [];
+  for (let i = 0; i < SP.length; i++) {
+    const emp = SP[i];
+    const cnt = Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors.length : 0;
+    if (faceDirFilter === 'pending' && cnt > 0) continue;
+    if (faceDirFilter === 'enrolled' && cnt === 0) continue;
+    if (q) {
+      const hay = [emp.empNo, emp.name, emp.agency, emp.other, emp.area, emp.areaOther].join(' ').toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    rows.push({ emp, idx: i, cnt });
+  }
+
+  if (!rows.length) {
+    listEl.innerHTML = '<div style="padding:14px;text-align:center;font-size:12.5px;color:#64748b">Walang tugmang empleyado.</div>';
+    return;
+  }
+
+  const shown = rows.slice(0, 200);
+  listEl.innerHTML = shown.map(({ emp, idx, cnt }) => {
+    const key = getEmpStableKey(emp);
+    const isSel = key && key === faceSelectedEmpKey;
+    const ag = emp.agency === 'Others' ? (emp.other || 'Others') : (emp.agency || '');
+    const ar = emp.area === 'Others' ? (emp.areaOther || 'Others') : (emp.area || '');
+    const sub = [emp.empNo ? '#' + emp.empNo : '', ag, ar].filter(Boolean).join(' • ');
+    let badge = '<span class="status" style="background:#f1f5f9;color:#475569;white-space:nowrap">⚪ 0/3</span>';
+    if (cnt >= 3) badge = '<span class="status verified" style="white-space:nowrap">✅ ' + cnt + '/3</span>';
+    else if (cnt > 0) badge = '<span class="status pending" style="white-space:nowrap">🟡 ' + cnt + '/3</span>';
+    return '<button type="button" class="face-dir-item' + (isSel ? ' selected' : '') + '" onclick="selectFaceEnrollEmployee(' + idx + ')">' +
+      '<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px;color:#124d35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(emp.name) + '</div>' +
+      (sub ? '<div style="font-size:11.5px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(sub) + '</div>' : '') +
+      '</div>' + badge + '</button>';
+  }).join('') + (rows.length > shown.length ? '<div class="muted" style="padding:6px 10px;text-align:center">Unang ' + shown.length + ' ng ' + rows.length + ' empleyado. Gamitin ang search box.</div>' : '');
+};
+
+window.selectFaceEnrollEmployee = function(idx){
+  const emp = SP[idx];
+  if (!emp) return;
+  const newKey = getEmpStableKey(emp);
+  if (newKey !== faceSelectedEmpKey) {
+    if ($('faceConsentChk')) $('faceConsentChk').checked = false;
+    clearFaceConsentWarn();
+    if ($('faceEnrollMsg')) $('faceEnrollMsg').classList.add('hidden');
+  }
+  faceSelectedEmpKey = newKey;
+  if ($('faceEnrollEmp')) $('faceEnrollEmp').value = emp.name;
+  renderFaceDirectory();
+  updateFaceEnrollPanel();
+};
+
+window.clearFaceConsentWarn = function(){
+  if ($('faceConsentBox')) $('faceConsentBox').classList.remove('warn');
+};
+
+window.toggleQuickAddEmployee = function(force){
+  const box = $('faceQuickAddBox');
+  if (!box) return;
+  const show = typeof force === 'boolean' ? force : box.classList.contains('hidden');
+  box.classList.toggle('hidden', !show);
+  if (show && $('qaName')) setTimeout(() => $('qaName').focus(), 40);
+};
+
+window.saveQuickAddEmployee = function(){
+  const empNo = $('qaEmpNo') ? $('qaEmpNo').value.trim() : '';
+  const name = $('qaName') ? $('qaName').value.trim() : '';
+  const agency = $('qaAgency') ? $('qaAgency').value.trim() : '';
+  const area = $('qaArea') ? $('qaArea').value.trim() : '';
+  const shift = $('qaShift') ? $('qaShift').value.trim() : '';
+  const dress = $('qaDress') ? $('qaDress').value.trim() : '';
+
+  if (!name) { showFaceEnrollMsg('Ilagay ang Full Name ng bagong empleyado.', true); if ($('qaName')) $('qaName').focus(); return; }
+  if (!agency) { showFaceEnrollMsg('Pumili ng Company / Agency.', true); if ($('qaAgency')) $('qaAgency').focus(); return; }
+  if (!area) { showFaceEnrollMsg('Pumili ng Area.', true); if ($('qaArea')) $('qaArea').focus(); return; }
+  if (!shift) { showFaceEnrollMsg('Pumili ng Shift.', true); if ($('qaShift')) $('qaShift').focus(); return; }
+
+  const dupIdx = SP.findIndex(p => (empNo && normEmpNo(p.empNo) === normEmpNo(empNo)) || spKey(p.name) === spKey(name));
+  if (dupIdx >= 0) {
+    toggleQuickAddEmployee(false);
+    selectFaceEnrollEmployee(dupIdx);
+    showFaceEnrollMsg('ℹ️ Nasa Masterlist na si ' + SP[dupIdx].name + ' — napili na siya para sa face registration.', false);
+    return;
+  }
+
+  const newEmp = {
+    empNo,
+    name,
+    bioId: empNo || '',
+    webauthnCredId: '',
+    faceDescriptors: [],
+    agency,
+    other: '',
+    area,
+    areaOther: '',
+    shift,
+    dress
+  };
+  SP.push(newEmp);
+  spSort();
+  spSave(true);
+  spRender();
+
+  const targetKey = getEmpStableKey(newEmp);
+  const newIdx = SP.findIndex(p => getEmpStableKey(p) === targetKey);
+  ['qaEmpNo', 'qaName', 'qaAgency', 'qaArea', 'qaShift', 'qaDress'].forEach(id => {
+    if ($(id)) $(id).value = '';
+  });
+  toggleQuickAddEmployee(false);
+  if (newIdx >= 0) selectFaceEnrollEmployee(newIdx);
+  updateFaceEnrolledBadges();
+  showFaceEnrollMsg('✔ Naidagdag si ' + name + ' sa Masterlist! Pwede na i-capture ang mukha.', false);
+};
 
 window.setFaceThreshold = function(val){
   const n = Number(val);
@@ -3557,6 +3846,7 @@ window.startFaceCamera = async function(){
   if (faceRunning) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     renderBioCard('err', '⚠️ Camera Not Available', '<p style="margin:6px 0 0">Gumamit ng HTTPS Chrome / Edge browser sa Samsung Galaxy Tab A11 o PC para ma-access ang camera.</p>');
+    if (faceUiView === 'enroll') showFaceEnrollMsg('Gumamit ng HTTPS Chrome / Edge browser para ma-access ang camera.', true);
     return false;
   }
   try {
@@ -3575,18 +3865,21 @@ window.startFaceCamera = async function(){
     faceLastStableKey = '';
     faceStableFrames = 0;
     syncFaceControlsUi();
-    setFaceStatus('🟢 Scanning...');
+    setFaceStatus(faceUiView === 'enroll' ? '🟢 Enroll Mode' : '🟢 Scanning...');
     faceDetectTick();
     return true;
   } catch(err) {
     setFaceStatus('🔴 Camera Error');
-    renderBioCard('err', '⚠️ Hindi Mabuksan ang Camera', '<p style="margin:6px 0 0">' + esc(err && err.message ? err.message : 'Allow Camera permission sa browser settings.') + '</p>');
+    const msg = err && err.message ? err.message : 'Allow Camera permission sa browser settings.';
+    renderBioCard('err', '⚠️ Hindi Mabuksan ang Camera', '<p style="margin:6px 0 0">' + esc(msg) + '</p>');
+    if (faceUiView === 'enroll') showFaceEnrollMsg('Hindi mabuksan ang camera: ' + msg, true);
     return false;
   }
 };
 
 window.stopFaceCamera = function(){
   faceRunning = false;
+  faceEnrollAbort = true;
   if (faceLoopTimer) { clearTimeout(faceLoopTimer); faceLoopTimer = null; }
   if (faceStream) {
     faceStream.getTracks().forEach(t => { try { t.stop(); } catch(e) {} });
@@ -3601,6 +3894,7 @@ window.stopFaceCamera = function(){
   }
   if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
   setFaceStatus('⚪ Camera Off');
+  setFaceLiveCue('⚪ Camera Off — I-click ang Capture o Start Camera', '');
   syncFaceControlsUi();
 };
 
@@ -3665,6 +3959,25 @@ async function faceDetectTick(){
     return;
   }
   try {
+    // CRITICAL GUARD: Never auto-log attendance while user is in Register / Enroll Face view
+    if (faceUiView === 'enroll') {
+      const enrollOpts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.55 });
+      const all = await window.faceapi.detectAllFaces(video, enrollOpts);
+      if (!faceRunning) return;
+      if (!all.length) {
+        drawFaceBox(null, video.videoWidth, video.videoHeight);
+        setFaceLiveCue('🟡 Walang mukhang nakita — humarap sa camera sa maliwanag na lugar.', 'warn');
+      } else if (all.length > 1) {
+        drawFaceBox(all[0].box, video.videoWidth, video.videoHeight, '#f59e0b', '⚠️ 1 face lang sa camera');
+        setFaceLiveCue('⚠️ May mahigit isang mukha sa camera! Isa-isa lang po.', 'warn');
+      } else {
+        drawFaceBox(all[0].box, video.videoWidth, video.videoHeight, '#16a34a', '✔ Ready to Capture');
+        setFaceLiveCue('🟢 Mukha Detected! Pindutin ang "📸 Capture Shot" o "⚡ Auto 3-Shot".', 'ok');
+      }
+      if (faceRunning) faceLoopTimer = setTimeout(faceDetectTick, 350);
+      return;
+    }
+
     const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.55 });
     const det = await window.faceapi.detectSingleFace(video, opts).withFaceLandmarks(true).withFaceDescriptor();
     if (!faceRunning) return;
@@ -3728,53 +4041,106 @@ function showFaceEnrollMsg(text, isErr){
   el.classList.remove('hidden');
 }
 
-window.updateFaceEnrollHint = function(){
-  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
-  const el = $('faceEnrollHint');
-  if (!el) return;
-  if (!raw) { el.textContent = ''; return; }
-  const emp = SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw);
-  if (!emp) { el.textContent = 'Walang match sa Masterlist.'; return; }
-  const cnt = Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors.length : 0;
-  el.textContent = 'Enrolled samples: ' + cnt + ' / 3' + (emp.empNo ? ' • Emp No.: ' + emp.empNo : '');
-};
+window.updateFaceEnrollPanel = function(){
+  const emp = getSelectedFaceEnrollEmployee();
+  const banner = $('faceSelectedBanner');
+  const hint = $('faceEnrollHint');
+  const btnCap = $('btnCaptureFaceShot');
+  const btnClr = $('btnClearFaceShot');
+  const poseLabels = ['① Nakaharap', '② Bahagyang Kaliwa', '③ Bahagyang Kanan'];
 
-window.captureFaceEnrollment = async function(){
-  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
-  if (!raw) { showFaceEnrollMsg('Pumili muna ng employee mula sa Masterlist.', true); return; }
-  const emp = SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw);
-  if (!emp) { showFaceEnrollMsg('Walang match sa Employee Masterlist. Mag-upload muna ng CSV o mag-register.', true); return; }
-  if (!$('faceConsentChk') || !$('faceConsentChk').checked) {
-    showFaceEnrollMsg('Lagyan muna ng check ang RA 10173 Data Privacy consent box.', true);
+  if (!emp) {
+    if (banner) banner.innerHTML = '<span style="color:#64748b">Pumili muna ng empleyado sa listahan sa itaas.</span>';
+    if (hint) hint.textContent = '';
+    for (let i = 1; i <= 3; i++) {
+      const pill = $('faceShot' + i);
+      if (pill) {
+        pill.className = 'face-shot-pill';
+        pill.textContent = poseLabels[i - 1];
+      }
+    }
+    if (btnCap) btnCap.textContent = '📸 Capture Shot (1/3)';
+    if (btnClr) btnClr.disabled = true;
     return;
   }
+
+  const cnt = Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors.length : 0;
+  const ag = emp.agency === 'Others' ? (emp.other || 'Others') : (emp.agency || '');
+  const ar = emp.area === 'Others' ? (emp.areaOther || 'Others') : (emp.area || '');
+  const meta = [emp.empNo ? 'Emp No.: ' + emp.empNo : '', ag, ar].filter(Boolean).join(' • ');
+  const badge = cnt >= 3
+    ? '<span class="status verified">✅ ' + cnt + ' / 3 Complete</span>'
+    : (cnt > 0 ? '<span class="status pending">🟡 ' + cnt + ' / 3</span>' : '<span class="status" style="background:#f1f5f9;color:#475569">0 / 3</span>');
+  if (banner) {
+    banner.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+      '<div><b style="color:#124d35;font-size:14.5px">' + esc(emp.name) + '</b>' + (meta ? '<div class="muted" style="font-size:11.5px">' + esc(meta) + '</div>' : '') + '</div>' +
+      badge + '</div>';
+  }
+  if (hint) {
+    hint.textContent = cnt >= 3
+      ? 'Kumpleto na ang 3 samples! Pwede na mag-Face Kiosk Scan.'
+      : ('Susunod na pose: ' + poseLabels[cnt] + ' — suot ang hairnet/PPE kung posible.');
+  }
+  for (let i = 1; i <= 3; i++) {
+    const pill = $('faceShot' + i);
+    if (!pill) continue;
+    if (i - 1 < cnt) {
+      pill.className = 'face-shot-pill done';
+      pill.textContent = '✅ ' + poseLabels[i - 1];
+    } else if (i - 1 === cnt) {
+      pill.className = 'face-shot-pill next';
+      pill.textContent = poseLabels[i - 1];
+    } else {
+      pill.className = 'face-shot-pill';
+      pill.textContent = poseLabels[i - 1];
+    }
+  }
+  if (btnCap) {
+    btnCap.textContent = cnt >= 3
+      ? '📸 Add / Replace Shot (3/3)'
+      : ('📸 Capture Shot (' + (cnt + 1) + '/3)');
+  }
+  if (btnClr) btnClr.disabled = cnt === 0;
+};
+window.updateFaceEnrollHint = window.updateFaceEnrollPanel;
+
+window.captureFaceEnrollment = async function(){
+  const emp = getSelectedFaceEnrollEmployee();
+  if (!emp) { showFaceEnrollMsg('Pumili muna ng empleyado mula sa listahan sa itaas.', true); return false; }
+  if (!$('faceConsentChk') || !$('faceConsentChk').checked) {
+    if ($('faceConsentBox')) $('faceConsentBox').classList.add('warn');
+    if ($('faceConsentChk')) $('faceConsentChk').focus();
+    showFaceEnrollMsg('Lagyan muna ng check ang RA 10173 Data Privacy consent box.', true);
+    return false;
+  }
+  clearFaceConsentWarn();
   if (!faceRunning) {
     const ok = await startFaceCamera();
-    if (!ok) return;
+    if (!ok) return false;
     await new Promise(r => setTimeout(r, 700));
   }
   const video = $('faceVideo');
   if (!video || video.readyState < 2) {
     showFaceEnrollMsg('Hindi pa ready ang camera. Subukan ulit pagkalipas ng 1 segundo.', true);
-    return;
+    return false;
   }
   try {
     const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.6 });
     const all = await window.faceapi.detectAllFaces(video, opts).withFaceLandmarks(true).withFaceDescriptors();
     if (!all.length) {
       showFaceEnrollMsg('Walang mukhang nakita. Tumingin nang direkta sa camera sa maliwanag na lugar.', true);
-      return;
+      return false;
     }
     if (all.length > 1) {
       showFaceEnrollMsg('May mahigit isang mukha sa camera! Isa-isa lang po habang nag-e-enroll.', true);
-      return;
+      return false;
     }
     const det = all[0];
     const others = SP.filter(p => p !== emp && Array.isArray(p.faceDescriptors) && p.faceDescriptors.length > 0);
     const conflict = findBestFaceMatch(det.descriptor, others, 0.42);
     if (conflict && !conflict.ambiguous) {
       if (!confirm('⚠️ Babala: Kamukha ito ni ' + conflict.emp.name + ' (' + conflict.conf + '% match). Sigurado ka bang kay ' + emp.name + ' ito i-save?')) {
-        return;
+        return false;
       }
     }
     const existing = sanitizeFaceDescriptors(emp.faceDescriptors);
@@ -3787,31 +4153,91 @@ window.captureFaceEnrollment = async function(){
     spSave(true);
     spRender();
     updateFaceEnrolledBadges();
-    updateFaceEnrollHint();
+    updateFaceEnrollPanel();
+    renderFaceDirectory();
     showFaceEnrollMsg('✔ Na-save ang Face Sample (' + existing.length + ' / 3) para kay ' + emp.name + ' at na-sync sa Cloud!', false);
+    return true;
   } catch(err) {
     showFaceEnrollMsg('Hindi nakapag-capture: ' + (err && err.message ? err.message : 'Error'), true);
+    return false;
+  }
+};
+
+window.autoCaptureThreeShots = async function(){
+  if (faceAutoCapturing) return;
+  const emp = getSelectedFaceEnrollEmployee();
+  if (!emp) { showFaceEnrollMsg('Pumili muna ng empleyado mula sa listahan sa itaas.', true); return; }
+  if (!$('faceConsentChk') || !$('faceConsentChk').checked) {
+    if ($('faceConsentBox')) $('faceConsentBox').classList.add('warn');
+    if ($('faceConsentChk')) $('faceConsentChk').focus();
+    showFaceEnrollMsg('Lagyan muna ng check ang RA 10173 Data Privacy consent box.', true);
+    return;
+  }
+  clearFaceConsentWarn();
+  const curCnt = Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors.length : 0;
+  if (curCnt >= 3) {
+    if (!confirm('May 3 face samples na si ' + emp.name + '. Palitan ng bagong 3 shots?')) return;
+    emp.faceDescriptors = [];
+    updateFaceEnrollPanel();
+    renderFaceDirectory();
+  }
+  if (!faceRunning) {
+    const ok = await startFaceCamera();
+    if (!ok) return;
+    await new Promise(r => setTimeout(r, 700));
+  }
+  const guides = [
+    'Shot 1/3: Tumingin nang diretso sa camera…',
+    'Shot 2/3: Bahagyang lumingon sa kaliwa…',
+    'Shot 3/3: Bahagyang lumingon sa kanan…'
+  ];
+  faceAutoCapturing = true;
+  faceEnrollAbort = false;
+  const btnAuto = $('btnAutoCaptureFace');
+  if (btnAuto) { btnAuto.disabled = true; btnAuto.textContent = '⏳ Capturing...'; }
+  try {
+    let startIdx = Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors.length : 0;
+    for (let s = startIdx; s < 3; s++) {
+      if (faceEnrollAbort || faceUiView !== 'enroll') {
+        showFaceEnrollMsg('Natigil ang Auto 3-Shot.', true);
+        return;
+      }
+      showFaceEnrollMsg(guides[s], false);
+      await new Promise(r => setTimeout(r, 1200));
+      if (faceEnrollAbort || faceUiView !== 'enroll') return;
+      const ok = await captureFaceEnrollment();
+      if (!ok) {
+        showFaceEnrollMsg('Natigil sa Shot ' + (s + 1) + '/3. Ayusin ang pwesto sa camera at subukan ulit.', true);
+        return;
+      }
+    }
+    showFaceEnrollMsg('✅ Kumpleto na ang 3 face samples para kay ' + emp.name + ' at na-sync sa Cloud!', false);
+  } finally {
+    faceAutoCapturing = false;
+    if (btnAuto) { btnAuto.disabled = false; btnAuto.textContent = '⚡ Auto 3-Shot'; }
   }
 };
 
 window.clearEmployeeFace = function(){
-  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
-  const emp = SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw);
-  if (!emp) { showFaceEnrollMsg('Pumili muna ng employee.', true); return; }
+  const emp = getSelectedFaceEnrollEmployee();
+  if (!emp) { showFaceEnrollMsg('Pumili muna ng empleyado.', true); return; }
   if (!confirm('Burahin ang LAHAT ng enrolled face template data ni ' + emp.name + '?')) return;
   emp.faceDescriptors = [];
   spSave(true);
   spRender();
   updateFaceEnrolledBadges();
-  updateFaceEnrollHint();
+  updateFaceEnrollPanel();
+  renderFaceDirectory();
   showFaceEnrollMsg('✔ Nabura na ang face data ni ' + emp.name + ' at na-sync sa Cloud.', false);
 };
 
-// Also refresh face badges whenever renderBiometrics runs
+// Also refresh face badges, directory, and selected panel whenever renderBiometrics runs
 const _origRenderBiometrics = renderBiometrics;
 renderBiometrics = function(){
   _origRenderBiometrics();
   syncFaceControlsUi();
+  renderFaceDirectory();
+  updateFaceEnrollPanel();
 };
 
 renderDocControlHeader();
