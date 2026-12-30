@@ -75,6 +75,18 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 .bio-card.err{background:#fff1f2;border-color:#e11d48}
 .bio-action-lbl{font-size:24px;font-weight:900;letter-spacing:.4px}
 .bio-meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:13.5px;color:#1f2937}
+.face-grid{display:grid;grid-template-columns:minmax(280px,440px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:12px}
+@media(max-width:860px){.face-grid{grid-template-columns:1fr}}
+.face-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#0f172a;border:2px solid #176b45;display:flex;align-items:center;justify-content:center}
+.face-stage video{width:100%;height:100%;object-fit:cover;display:block}
+.face-stage video.mirror{transform:scaleX(-1)}
+.face-stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.face-status-bar{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:2;pointer-events:none}
+.face-status-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(15,23,42,.78);color:#fff;backdrop-filter:blur(4px)}
+.face-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cbd5e1;text-align:center;padding:18px;font-size:13.5px}
+.face-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.face-controls button{font-size:12.5px;font-weight:700;padding:8px 11px}
+.face-manual-box{margin-top:10px;padding:10px 12px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px}
 @media print{#biometrics .no-print{display:none!important}}
 </style>
 </head>
@@ -83,7 +95,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <main>
 <div class="tabs no-print">
 <button class="tab active" data-tab="register">Personnel Registration</button>
-<button class="tab" data-tab="biometrics">🧬 Biometrics Tap</button>
+<button class="tab" data-tab="biometrics">📷 Face Scan / Tap</button>
 <button class="tab" data-tab="verify">Reviewer Verification</button>
 <button class="tab" data-tab="breaks">Break Out / Break In</button>
 <button class="tab" data-tab="records">Monitoring Records</button>
@@ -156,8 +168,8 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="panel">
   <div class="bio-head">
     <div>
-      <h2 style="margin:0">🧬 Biometrics / RFID Tap Station</h2>
-      <p class="muted" style="margin:3px 0 0">I-tap ang USB Fingerprint / RFID Card o i-type ang Employee No. para sa automatic <b>Time In • Break Out • Break In • Time Out</b>.</p>
+      <h2 style="margin:0">📷 Facial Recognition Kiosk (Touchless)</h2>
+      <p class="muted" style="margin:3px 0 0">Tumingin lang sa camera ng <b>Samsung Galaxy Tab A11</b> para sa automatic <b>Time In • Break Out • Break In • Time Out</b> — walang cable, walang biometrics device!</p>
     </div>
     <div class="bio-badges no-print">
       <span class="bio-pill" id="bioHidBadge">🟢 USB Scanner Ready</span>
@@ -184,17 +196,72 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
   </div>
   <p class="muted no-print" style="margin:0 0 10px;font-size:12.5px"><b>Smart Sequence:</b> 1st tap = Time In (Pending Verification para sa 1-click Allow Enter ng Line Inspector) → 2nd tap = Break Out → 3rd tap = Break In → 4th tap = Time Out. Suportado rin ang prefixes (<b>IN:</b>, <b>BOUT:</b>, <b>BIN:</b>, <b>OUT:</b>) at ZKTeco suffixes (<b>|0</b>, <b>|1</b>, <b>|2</b>, <b>|3</b>).</p>
 
-  <div class="bio-scan-bar no-print">
-    <input id="bioScanInput" class="bio-scan-input" placeholder="I-tap ang RFID Card / Fingerprint / i-type ang Employee No. + Enter..." autocomplete="off" autofocus>
-    <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:15px;font-weight:700;padding:12px 20px">✔ Log Tap</button>
-    <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:13.5px;font-weight:700;padding:12px 14px" title="Gamitin ang Windows Hello USB Fingerprint Reader">🔐 Windows Hello</button>
-    <button type="button" id="btnBioUndo" class="secondary" onclick="undoLastBioTap()" disabled style="font-size:13.5px;font-weight:700;padding:12px 14px">↩ Undo</button>
+  <div class="face-grid">
+    <div class="no-print">
+      <div class="face-stage" id="faceStage">
+        <video id="faceVideo" class="mirror" autoplay muted playsinline></video>
+        <canvas id="faceOverlay"></canvas>
+        <div class="face-placeholder" id="facePlaceholder">
+          <div style="font-size:42px;margin-bottom:6px">📷</div>
+          <div style="font-weight:700;color:#fff;margin-bottom:4px">Face Recognition Camera Off</div>
+          <div style="font-size:12px;max-width:260px">I-click ang <b>▶ Start Face Camera</b> sa ibaba para simulan ang touchless scanning sa Samsung Galaxy Tab A11.</div>
+        </div>
+        <div class="face-status-bar">
+          <span class="face-status-pill" id="faceStatusPill">⚪ Camera Off</span>
+          <span class="face-status-pill" id="faceEnrolledPill">0 Enrolled</span>
+        </div>
+      </div>
+      <div class="face-controls">
+        <button type="button" id="btnFaceToggle" onclick="toggleFaceCamera()" style="flex:1;min-width:150px">▶ Start Face Camera</button>
+        <button type="button" id="btnFaceFlip" class="secondary" onclick="flipFaceCamera()" title="Palitan ang Front / Rear camera">🔄 Flip</button>
+        <button type="button" id="btnFaceAutoLog" class="secondary" onclick="toggleFaceAutoLog()">⚡ Auto-Log: ON</button>
+        <select id="faceThreshold" style="width:auto;padding:7px 8px;font-size:12px;font-weight:700" onchange="setFaceThreshold(this.value)" title="Face Match Sensitivity">
+          <option value="0.42">Strict (0.42)</option>
+          <option value="0.48" selected>Balanced (0.48)</option>
+          <option value="0.54">Relaxed (0.54)</option>
+        </select>
+      </div>
+      <div id="faceManualConfirm" class="hidden" style="margin-top:8px"></div>
+    </div>
+
+    <div>
+      <div id="bioResultCard" class="bio-card" style="margin-top:0">
+        <div style="font-weight:700;font-size:16px;color:#124d35">Ready para sa Face Scan…</div>
+        <div class="muted" style="margin-top:4px">1. I-enroll muna ang mukha ng empleyado (1–3 shots, mas maganda kung suot ang hairnet).<br>2. I-click ang <b>▶ Start Face Camera</b>.<br>3. Tumingin lang sa camera — automatic nang maglo-log ng <b>Time In → Break Out → Break In → Time Out</b>!</div>
+      </div>
+
+      <div class="face-manual-box no-print">
+        <div style="font-size:12px;font-weight:700;color:#124d35;margin-bottom:6px">⌨️ Quick Manual / RFID Fallback (optional):</div>
+        <div class="bio-scan-bar">
+          <input id="bioScanInput" class="bio-scan-input" style="font-size:15px!important;padding:9px 12px!important;min-width:160px" placeholder="Employee No. / Card ID + Enter..." autocomplete="off">
+          <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:13.5px;font-weight:700;padding:9px 14px">✔ Log</button>
+          <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:12.5px;font-weight:700;padding:9px 10px" title="Windows Hello Fingerprint">🔐</button>
+          <button type="button" id="btnBioUndo" class="secondary" onclick="undoLastBioTap()" disabled style="font-size:12.5px;font-weight:700;padding:9px 10px">↩ Undo</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div id="bioResultCard" class="bio-card">
-    <div style="font-weight:700;font-size:16px;color:#124d35">Ready para sa susunod na tap…</div>
-    <div class="muted" style="margin-top:4px">Panatilihing nakabukas ang tab na ito sa entrance PC. Automatic nang naka-focus ang scan box para mabilis ang tap ng empleyado.</div>
-  </div>
+  <details id="faceEnrollDetails" class="no-print" open style="margin-top:10px;background:#e9f7ef;border:1.5px solid #2e8b57;border-radius:10px;padding:10px 12px">
+    <summary style="cursor:pointer;font-weight:700;color:#124d35">📸 Enroll Employee Face (1–3 Samples — Kasama ang may Hairnet) <span id="faceEnrollCountTop" class="muted" style="font-weight:400"></span></summary>
+    <div class="grid" style="margin-top:10px;align-items:flex-end">
+      <div class="field">
+        <label>Piliin ang Employee (from Masterlist) *</label>
+        <input id="faceEnrollEmp" list="spList" placeholder="I-type ang pangalan o Employee No..." autocomplete="off" oninput="updateFaceEnrollHint()">
+        <div class="muted" id="faceEnrollHint" style="margin-top:3px;font-size:11.5px"></div>
+      </div>
+      <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" onclick="captureFaceEnrollment()" style="flex:1;min-width:170px;font-weight:700;padding:10px 14px">📸 Capture Face Sample</button>
+        <button type="button" class="danger" onclick="clearEmployeeFace()" style="font-weight:700;padding:10px 12px" title="Burahin ang face template (RA 10173)">🗑️ Clear Face</button>
+      </div>
+    </div>
+    <label class="check" style="margin-top:8px;font-size:12.5px">
+      <input type="checkbox" id="faceConsentChk">
+      <span>Pumapayag ang empleyado na i-save ang <b>numerical face template</b> (walang raw photo na itinatago) para sa GMP monitoring lamang alinsunod sa <b>RA 10173 Data Privacy Act</b>.</span>
+    </label>
+    <div id="faceEnrollMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px"><b>Tip para accurate:</b> Mag-capture ng 2–3 samples bawat empleyado (nakaharap, bahagyang kaliwa/kanan, suot ang hairnet/PPE sa maliwanag na lugar). Automatic na naka-sync sa Cloud ang lahat ng enrolled faces.</p>
+  </details>
 
   <details id="bioEnrollDetails" class="no-print" style="margin-top:14px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
     <summary style="cursor:pointer;font-weight:700;color:#124d35">🔗 Enroll / Link Biometric ID, RFID Card, o Windows Hello Fingerprint sa Employee</summary>
@@ -1028,6 +1095,7 @@ function applyServerData(d, fromSync){
           name: norm.name || prev.name || '',
           bioId: norm.bioId || prev.bioId || '',
           webauthnCredId: norm.webauthnCredId || prev.webauthnCredId || '',
+          faceDescriptors: (norm.faceDescriptors && norm.faceDescriptors.length) ? norm.faceDescriptors : sanitizeFaceDescriptors(prev.faceDescriptors),
           agency: norm.agency || prev.agency || '',
           other: norm.agency ? (norm.other || '') : (prev.other || ''),
           area: norm.area || prev.area || '',
@@ -1084,7 +1152,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();setTimeout(()=>{if($('bioScanInput'))$('bioScanInput').focus();},60);}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
+function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();setTimeout(()=>{if($('bioScanInput'))$('bioScanInput').focus();},60);}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -1621,6 +1689,24 @@ window.spUpdatedAt=spUpdatedAt;
 const spKey=n=>nm({person:n});
 const normEmpNo=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,'');
 const normBioId=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,'');
+function sanitizeFaceDescriptors(list){
+  if(!Array.isArray(list))return [];
+  const out=[];
+  for(const d of list){
+    if(out.length>=3)break;
+    const arr=Array.isArray(d)?d:(d&&typeof d.length==='number'?Array.from(d):null);
+    if(!arr||arr.length!==128)continue;
+    let valid=true;
+    const rounded=new Array(128);
+    for(let i=0;i<128;i++){
+      const n=Number(arr[i]);
+      if(!Number.isFinite(n)){valid=false;break;}
+      rounded[i]=Math.round(n*10000)/10000;
+    }
+    if(valid)out.push(rounded);
+  }
+  return out;
+}
 function spSplit(a){let m=String(a||'').match(/^Others \((.*)\)$/);return m?{agency:'Others',other:m[1]}:{agency:a||'',other:''}}
 function spSplitArea(a){let m=String(a||'').match(/^Others \((.*)\)$/);return m?{area:'Others',areaOther:m[1]}:{area:a||'',areaOther:''}}
 function spNormalizeEntry(p){
@@ -1633,6 +1719,7 @@ function spNormalizeEntry(p){
     name: p && p.name ? String(p.name).trim() : '',
     bioId: p && p.bioId ? String(p.bioId).trim() : '',
     webauthnCredId: p && p.webauthnCredId ? String(p.webauthnCredId).trim() : '',
+    faceDescriptors: sanitizeFaceDescriptors(p && p.faceDescriptors),
     agency: ag.agency,
     other: (p && p.other ? String(p.other).trim() : '') || ag.other || '',
     area: ar.area,
@@ -1867,6 +1954,7 @@ function rememberPerson(rec){
     name:rec.person||prev.name||'',
     bioId:rec.bioId||prev.bioId||'',
     webauthnCredId:prev.webauthnCredId||'',
+    faceDescriptors:sanitizeFaceDescriptors(prev.faceDescriptors),
     agency:a.agency||prev.agency||'',
     other:a.agency==='Others'?a.other:(a.agency?'':(prev.other||'')),
     area:ar.area||prev.area||'',
@@ -1969,6 +2057,7 @@ function mapCsvRowsToEmployees(rows){
       name,
       bioId:pick(r,colBio),
       webauthnCredId:'',
+      faceDescriptors:[],
       agency:ag.value,
       other:ag.other,
       area:ar.value,
@@ -2007,6 +2096,7 @@ function importEmployeeCsvText(text, replaceMode){
           name:item.name||prev.name||'',
           bioId:item.bioId||prev.bioId||'',
           webauthnCredId:prev.webauthnCredId||'',
+          faceDescriptors:sanitizeFaceDescriptors(prev.faceDescriptors),
           agency:item.agency||prev.agency||'',
           other:item.agency==='Others'?item.other:(item.agency?'':(prev.other||'')),
           area:item.area||prev.area||'',
@@ -2051,7 +2141,7 @@ function spRender(){
   });
   const shown=filtered.slice(0,300);
   $('spManage').innerHTML=filtered.length
-    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Bio / Card ID</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td>'+esc(x.bioId||'—')+(x.webauthnCredId?' 🔐':'')+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
+    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Bio / Card ID</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td>'+esc(x.bioId||'—')+(x.webauthnCredId?' 🔐':'')+(Array.isArray(x.faceDescriptors)&&x.faceDescriptors.length?' <span class="status verified" style="font-size:10px;padding:1px 6px">📷 Face ('+x.faceDescriptors.length+')</span>':'')+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
     : (SP.length?'<p class="muted">Walang match sa search mo.</p>':'<p class="muted">No saved personnel yet. Mag-upload ng CSV masterlist o mag-submit ng registration.</p>');
 }
 
@@ -3342,6 +3432,387 @@ if ($('zkAttLogInput')) {
     e.target.value = '';
   });
 }
+
+/* ===== Touchless Camera Facial Recognition Engine (@vladmandic/face-api) ===== */
+const FACE_API_SCRIPT_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+const FACE_MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+let faceApiLoadPromise = null;
+let faceModelsReady = false;
+let faceStream = null;
+let faceRunning = false;
+let faceLoopTimer = null;
+let faceFacingMode = localStorage.getItem('gmpFaceFacing') || 'user';
+let faceAutoLog = localStorage.getItem('gmpFaceAutoLog') !== '0';
+let faceThreshold = Number(localStorage.getItem('gmpFaceThreshold') || 0.48);
+if (!Number.isFinite(faceThreshold) || faceThreshold < 0.3 || faceThreshold > 0.7) faceThreshold = 0.48;
+let faceLastStableKey = '';
+let faceStableFrames = 0;
+let faceCooldownUi = {}; // { empKey: timestampMs } 5-second pause so employee can step back
+
+function setFaceStatus(text){
+  const el = $('faceStatusPill');
+  if (el) el.textContent = text;
+}
+
+function getEnrolledFaceEmployees(){
+  return SP.filter(p => Array.isArray(p.faceDescriptors) && p.faceDescriptors.length > 0);
+}
+
+function updateFaceEnrolledBadges(){
+  const enrolled = getEnrolledFaceEmployees().length;
+  const total = SP.length;
+  if ($('faceEnrolledPill')) $('faceEnrolledPill').textContent = enrolled + ' Enrolled';
+  if ($('faceEnrollCountTop')) $('faceEnrollCountTop').textContent = '(' + enrolled + ' / ' + total + ' employees enrolled)';
+}
+
+function findBestFaceMatch(queryDesc, enrolledList, threshold){
+  const thr = Number(threshold) || 0.48;
+  let best = null;
+  let secondDist = Infinity;
+  for (const emp of (enrolledList || [])) {
+    const descs = emp && Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors : [];
+    let empMin = Infinity;
+    for (const stored of descs) {
+      if (!stored || stored.length !== 128) continue;
+      let sum = 0;
+      for (let i = 0; i < 128; i++) {
+        const diff = Number(queryDesc[i]) - Number(stored[i]);
+        sum += diff * diff;
+      }
+      const dist = Math.sqrt(sum);
+      if (dist < empMin) empMin = dist;
+    }
+    if (!Number.isFinite(empMin)) continue;
+    if (!best || empMin < best.dist) {
+      if (best) secondDist = Math.min(secondDist, best.dist);
+      best = { emp, dist: empMin };
+    } else if (empMin < secondDist) {
+      secondDist = empMin;
+    }
+  }
+  if (!best || best.dist > thr) return null;
+  if (Number.isFinite(secondDist) && (secondDist - best.dist) < 0.04) {
+    return { ambiguous: true, emp: best.emp, dist: best.dist, secondDist };
+  }
+  const conf = Math.max(1, Math.min(99, Math.round((1 - best.dist) * 100)));
+  return { emp: best.emp, dist: best.dist, conf, ambiguous: false };
+}
+
+function ensureFaceApiLoaded(){
+  if (faceModelsReady && window.faceapi) return Promise.resolve();
+  if (faceApiLoadPromise) return faceApiLoadPromise;
+  faceApiLoadPromise = (async () => {
+    setFaceStatus('🟡 Loading Face AI...');
+    if (!window.faceapi) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = FACE_API_SCRIPT_URL;
+        s.crossOrigin = 'anonymous';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Hindi ma-load ang Face AI library. Check internet connection.'));
+        document.head.appendChild(s);
+      });
+    }
+    setFaceStatus('🟡 Loading Face Models...');
+    await Promise.all([
+      window.faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+      window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(FACE_MODEL_URL),
+      window.faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+    ]);
+    faceModelsReady = true;
+    setFaceStatus('🟢 Face AI Ready');
+  })().catch(err => {
+    faceApiLoadPromise = null;
+    setFaceStatus('🔴 AI Load Failed');
+    throw err;
+  });
+  return faceApiLoadPromise;
+}
+
+function syncFaceControlsUi(){
+  if ($('btnFaceToggle')) $('btnFaceToggle').textContent = faceRunning ? '⏹ Stop Camera' : '▶ Start Face Camera';
+  if ($('btnFaceAutoLog')) $('btnFaceAutoLog').textContent = faceAutoLog ? '⚡ Auto-Log: ON' : '✋ Auto-Log: OFF';
+  if ($('faceThreshold')) $('faceThreshold').value = String(faceThreshold);
+  if ($('faceVideo')) $('faceVideo').classList.toggle('mirror', faceFacingMode === 'user');
+  if ($('facePlaceholder')) $('facePlaceholder').classList.toggle('hidden', faceRunning);
+  updateFaceEnrolledBadges();
+}
+
+window.setFaceThreshold = function(val){
+  const n = Number(val);
+  if (Number.isFinite(n) && n >= 0.3 && n <= 0.7) {
+    faceThreshold = n;
+    localStorage.setItem('gmpFaceThreshold', String(n));
+  }
+};
+
+window.toggleFaceAutoLog = function(){
+  faceAutoLog = !faceAutoLog;
+  localStorage.setItem('gmpFaceAutoLog', faceAutoLog ? '1' : '0');
+  if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+  syncFaceControlsUi();
+};
+
+window.startFaceCamera = async function(){
+  if (faceRunning) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    renderBioCard('err', '⚠️ Camera Not Available', '<p style="margin:6px 0 0">Gumamit ng HTTPS Chrome / Edge browser sa Samsung Galaxy Tab A11 o PC para ma-access ang camera.</p>');
+    return false;
+  }
+  try {
+    await ensureFaceApiLoaded();
+    setFaceStatus('🟡 Opening camera...');
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: faceFacingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    faceStream = stream;
+    const video = $('faceVideo');
+    video.srcObject = stream;
+    video.classList.toggle('mirror', faceFacingMode === 'user');
+    await video.play();
+    faceRunning = true;
+    faceLastStableKey = '';
+    faceStableFrames = 0;
+    syncFaceControlsUi();
+    setFaceStatus('🟢 Scanning...');
+    faceDetectTick();
+    return true;
+  } catch(err) {
+    setFaceStatus('🔴 Camera Error');
+    renderBioCard('err', '⚠️ Hindi Mabuksan ang Camera', '<p style="margin:6px 0 0">' + esc(err && err.message ? err.message : 'Allow Camera permission sa browser settings.') + '</p>');
+    return false;
+  }
+};
+
+window.stopFaceCamera = function(){
+  faceRunning = false;
+  if (faceLoopTimer) { clearTimeout(faceLoopTimer); faceLoopTimer = null; }
+  if (faceStream) {
+    faceStream.getTracks().forEach(t => { try { t.stop(); } catch(e) {} });
+    faceStream = null;
+  }
+  const video = $('faceVideo');
+  if (video) video.srcObject = null;
+  const cvs = $('faceOverlay');
+  if (cvs) {
+    const ctx = cvs.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cvs.width, cvs.height);
+  }
+  if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+  setFaceStatus('⚪ Camera Off');
+  syncFaceControlsUi();
+};
+
+window.toggleFaceCamera = function(){
+  if (faceRunning) stopFaceCamera();
+  else startFaceCamera();
+};
+
+window.flipFaceCamera = async function(){
+  faceFacingMode = faceFacingMode === 'user' ? 'environment' : 'user';
+  localStorage.setItem('gmpFaceFacing', faceFacingMode);
+  if (faceRunning) {
+    stopFaceCamera();
+    await startFaceCamera();
+  } else {
+    syncFaceControlsUi();
+  }
+};
+
+function drawFaceBox(box, videoW, videoH, color, label){
+  const cvs = $('faceOverlay');
+  if (!cvs || !videoW || !videoH) return;
+  if (cvs.width !== videoW || cvs.height !== videoH) {
+    cvs.width = videoW;
+    cvs.height = videoH;
+  }
+  const ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  if (!box) return;
+  const bx = faceFacingMode === 'user' ? (videoW - box.x - box.width) : box.x;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(bx, box.y, box.width, box.height);
+  if (label) {
+    ctx.font = 'bold 16px system-ui, Arial, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const lx = Math.max(4, Math.min(videoW - tw - 16, bx));
+    const ly = box.y > 30 ? box.y - 28 : box.y + box.height + 4;
+    ctx.fillStyle = color;
+    ctx.fillRect(lx, ly, tw + 12, 24);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, lx + 6, ly + 17);
+  }
+}
+
+window._pendingFaceMatch = null;
+window.confirmManualFaceLog = function(){
+  const m = window._pendingFaceMatch;
+  if (!m || !m.emp) return;
+  const empKey = normEmpNo(m.emp.empNo) || spKey(m.emp.name);
+  faceCooldownUi[empKey] = Date.now() + 5000;
+  executeBiometricTapForEmployee(m.emp, m.emp.empNo || m.emp.bioId || 'FACE', bioMode, 'Face Recognition (' + m.conf + '%)');
+  window._pendingFaceMatch = null;
+  if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+};
+
+async function faceDetectTick(){
+  if (!faceRunning) return;
+  const video = $('faceVideo');
+  if (!video || video.readyState < 2 || !window.faceapi || !faceModelsReady) {
+    faceLoopTimer = setTimeout(faceDetectTick, 350);
+    return;
+  }
+  try {
+    const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.55 });
+    const det = await window.faceapi.detectSingleFace(video, opts).withFaceLandmarks(true).withFaceDescriptor();
+    if (!faceRunning) return;
+    if (!det) {
+      drawFaceBox(null, video.videoWidth, video.videoHeight);
+      faceLastStableKey = '';
+      faceStableFrames = 0;
+      if (!faceAutoLog && $('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+    } else {
+      const enrolled = getEnrolledFaceEmployees();
+      if (!enrolled.length) {
+        drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#f59e0b', 'No Enrolled Faces');
+      } else {
+        const match = findBestFaceMatch(det.descriptor, enrolled, faceThreshold);
+        if (!match) {
+          drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#ef4444', 'Unknown Face');
+          faceLastStableKey = '';
+          faceStableFrames = 0;
+          if ($('faceManualConfirm')) $('faceManualConfirm').classList.add('hidden');
+        } else if (match.ambiguous) {
+          drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#f59e0b', 'Move Closer / Clearer');
+          faceLastStableKey = '';
+          faceStableFrames = 0;
+        } else {
+          const empKey = normEmpNo(match.emp.empNo) || spKey(match.emp.name);
+          drawFaceBox(det.detection.box, video.videoWidth, video.videoHeight, '#16a34a', match.emp.name + ' (' + match.conf + '%)');
+          if (faceLastStableKey === empKey) faceStableFrames++;
+          else { faceLastStableKey = empKey; faceStableFrames = 1; }
+
+          if (faceAutoLog) {
+            const uiPauseUntil = faceCooldownUi[empKey] || 0;
+            if (faceStableFrames >= 2 && Date.now() >= uiPauseUntil) {
+              faceCooldownUi[empKey] = Date.now() + 5000;
+              faceStableFrames = 0;
+              executeBiometricTapForEmployee(match.emp, match.emp.empNo || match.emp.bioId || 'FACE', bioMode, 'Face Recognition (' + match.conf + '%)');
+            }
+          } else {
+            window._pendingFaceMatch = match;
+            const box = $('faceManualConfirm');
+            if (box) {
+              box.classList.remove('hidden');
+              box.innerHTML = '<button type="button" onclick="confirmManualFaceLog()" style="width:100%;font-size:15px;font-weight:700;padding:11px">✔ Confirm Tap: ' + esc(match.emp.name) + ' (' + match.conf + '%)</button>';
+            }
+          }
+        }
+      }
+    }
+  } catch(e) {
+    console.warn('[Face AI] tick error:', e);
+  }
+  if (faceRunning) faceLoopTimer = setTimeout(faceDetectTick, 350);
+}
+
+function showFaceEnrollMsg(text, isErr){
+  const el = $('faceEnrollMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.style.background = isErr ? '#fff1f2' : '#e9f6ee';
+  el.style.borderColor = isErr ? '#e11d48' : '#2e8b57';
+  el.style.color = isErr ? '#9f1239' : '#17633d';
+  el.classList.remove('hidden');
+}
+
+window.updateFaceEnrollHint = function(){
+  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
+  const el = $('faceEnrollHint');
+  if (!el) return;
+  if (!raw) { el.textContent = ''; return; }
+  const emp = SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw);
+  if (!emp) { el.textContent = 'Walang match sa Masterlist.'; return; }
+  const cnt = Array.isArray(emp.faceDescriptors) ? emp.faceDescriptors.length : 0;
+  el.textContent = 'Enrolled samples: ' + cnt + ' / 3' + (emp.empNo ? ' • Emp No.: ' + emp.empNo : '');
+};
+
+window.captureFaceEnrollment = async function(){
+  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
+  if (!raw) { showFaceEnrollMsg('Pumili muna ng employee mula sa Masterlist.', true); return; }
+  const emp = SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw);
+  if (!emp) { showFaceEnrollMsg('Walang match sa Employee Masterlist. Mag-upload muna ng CSV o mag-register.', true); return; }
+  if (!$('faceConsentChk') || !$('faceConsentChk').checked) {
+    showFaceEnrollMsg('Lagyan muna ng check ang RA 10173 Data Privacy consent box.', true);
+    return;
+  }
+  if (!faceRunning) {
+    const ok = await startFaceCamera();
+    if (!ok) return;
+    await new Promise(r => setTimeout(r, 700));
+  }
+  const video = $('faceVideo');
+  if (!video || video.readyState < 2) {
+    showFaceEnrollMsg('Hindi pa ready ang camera. Subukan ulit pagkalipas ng 1 segundo.', true);
+    return;
+  }
+  try {
+    const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.6 });
+    const all = await window.faceapi.detectAllFaces(video, opts).withFaceLandmarks(true).withFaceDescriptors();
+    if (!all.length) {
+      showFaceEnrollMsg('Walang mukhang nakita. Tumingin nang direkta sa camera sa maliwanag na lugar.', true);
+      return;
+    }
+    if (all.length > 1) {
+      showFaceEnrollMsg('May mahigit isang mukha sa camera! Isa-isa lang po habang nag-e-enroll.', true);
+      return;
+    }
+    const det = all[0];
+    const others = SP.filter(p => p !== emp && Array.isArray(p.faceDescriptors) && p.faceDescriptors.length > 0);
+    const conflict = findBestFaceMatch(det.descriptor, others, 0.42);
+    if (conflict && !conflict.ambiguous) {
+      if (!confirm('⚠️ Babala: Kamukha ito ni ' + conflict.emp.name + ' (' + conflict.conf + '% match). Sigurado ka bang kay ' + emp.name + ' ito i-save?')) {
+        return;
+      }
+    }
+    const existing = sanitizeFaceDescriptors(emp.faceDescriptors);
+    const rounded = Array.from(det.descriptor).map(n => Math.round(Number(n) * 10000) / 10000);
+    if (existing.length >= 3) existing.shift();
+    existing.push(rounded);
+    emp.faceDescriptors = existing;
+    if (!emp.bioId && emp.empNo) emp.bioId = emp.empNo;
+    playBioTone('in');
+    spSave(true);
+    spRender();
+    updateFaceEnrolledBadges();
+    updateFaceEnrollHint();
+    showFaceEnrollMsg('✔ Na-save ang Face Sample (' + existing.length + ' / 3) para kay ' + emp.name + ' at na-sync sa Cloud!', false);
+  } catch(err) {
+    showFaceEnrollMsg('Hindi nakapag-capture: ' + (err && err.message ? err.message : 'Error'), true);
+  }
+};
+
+window.clearEmployeeFace = function(){
+  const raw = $('faceEnrollEmp') ? $('faceEnrollEmp').value.trim() : '';
+  const emp = SP.find(p => spKey(p.name) === spKey(raw)) || findEmployeeByNo(raw);
+  if (!emp) { showFaceEnrollMsg('Pumili muna ng employee.', true); return; }
+  if (!confirm('Burahin ang LAHAT ng enrolled face template data ni ' + emp.name + '?')) return;
+  emp.faceDescriptors = [];
+  spSave(true);
+  spRender();
+  updateFaceEnrolledBadges();
+  updateFaceEnrollHint();
+  showFaceEnrollMsg('✔ Nabura na ang face data ni ' + emp.name + ' at na-sync sa Cloud.', false);
+};
+
+// Also refresh face badges whenever renderBiometrics runs
+const _origRenderBiometrics = renderBiometrics;
+renderBiometrics = function(){
+  _origRenderBiometrics();
+  syncFaceControlsUi();
+};
 
 renderDocControlHeader();
 $('mhcLogo').src=LOGO;$('agency').onchange=()=>{$('agencyOtherWrap').classList.toggle('hidden',$('agency').value!=='Others')};$('area').onchange=()=>{$('areaOtherWrap').classList.toggle('hidden',$('area').value!=='Others')};renderRecords();

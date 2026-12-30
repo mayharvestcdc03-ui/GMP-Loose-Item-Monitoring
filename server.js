@@ -118,6 +118,7 @@ function mergeData(existing, incoming) {
         name: p.name || prev.name || '',
         bioId: p.bioId || prev.bioId || '',
         webauthnCredId: p.webauthnCredId || prev.webauthnCredId || '',
+        faceDescriptors: (Array.isArray(p.faceDescriptors) && p.faceDescriptors.length) ? p.faceDescriptors : (Array.isArray(prev.faceDescriptors) ? prev.faceDescriptors : []),
         agency: p.agency || prev.agency || '',
         other: p.agency ? (p.other || '') : (prev.other || ''),
         area: p.area || prev.area || '',
