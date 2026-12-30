@@ -12,7 +12,7 @@ function ensureDataFile() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DATA_FILE)) {
-    const initial = { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: [], sigsUpdatedAt: 0, docControl: null, updatedAt: Date.now() };
+    const initial = { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: [], sigsUpdatedAt: 0, docControl: null, recordsResetAt: 0, updatedAt: Date.now() };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf-8');
   }
 }
@@ -23,7 +23,7 @@ function readData() {
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
     return JSON.parse(raw);
   } catch (e) {
-    return { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: [], sigsUpdatedAt: 0, docControl: null, updatedAt: Date.now() };
+    return { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: [], sigsUpdatedAt: 0, docControl: null, recordsResetAt: 0, updatedAt: Date.now() };
   }
 }
 
@@ -35,62 +35,79 @@ function writeData(data) {
 }
 
 function mergeData(existing, incoming) {
-  const recordMap = new Map();
+  const exReset = Number(existing.recordsResetAt) || 0;
+  const inReset = Number(incoming.recordsResetAt) || 0;
+  let mergedRecords = [];
+  let mergedWeeks = {};
+  let mergedNoted = {};
+  let mergedResetAt = Math.max(exReset, inReset);
 
-  // Existing records
-  for (const r of existing.records || []) {
-    if (r && r.id) recordMap.set(r.id, r);
-  }
+  if (inReset > exReset) {
+    mergedRecords = Array.isArray(incoming.records) ? [...incoming.records] : [];
+    mergedWeeks = incoming.weeks ? { ...incoming.weeks } : {};
+    mergedNoted = incoming.notedWeeks ? { ...incoming.notedWeeks } : {};
+  } else if (exReset > inReset) {
+    mergedRecords = Array.isArray(existing.records) ? [...existing.records] : [];
+    mergedWeeks = existing.weeks ? { ...existing.weeks } : {};
+    mergedNoted = existing.notedWeeks ? { ...existing.notedWeeks } : {};
+  } else {
+    const recordMap = new Map();
 
-  // Incoming records
-  for (const r of incoming.records || []) {
-    if (!r || !r.id) continue;
-    if (!recordMap.has(r.id)) {
-      recordMap.set(r.id, r);
-    } else {
-      const cur = recordMap.get(r.id);
-      const merged = { ...cur, ...r };
-
-      // Keep existing decision if incoming is still pending
-      if (cur.status && cur.status !== 'Pending Verification' && r.status === 'Pending Verification') {
-        merged.status = cur.status;
-        merged.verifiedBy = cur.verifiedBy;
-        merged.verifierSig = cur.verifierSig;
-        merged.decidedAt = cur.decidedAt;
-        merged.violation = cur.violation;
-        merged.remarks = cur.remarks;
-      }
-
-      // Keep existing timeout if incoming lacks it
-      if (cur.timeOut && !r.timeOut) {
-        merged.timeOut = cur.timeOut;
-        merged.timeOutItems = cur.timeOutItems;
-      }
-
-      // Keep longest break history; if equal length, prefer the one with more completed Break In timestamps
-      const curBreaks = Array.isArray(cur.breaks) ? cur.breaks : [];
-      const incBreaks = Array.isArray(r.breaks) ? r.breaks : [];
-      const curDone = curBreaks.filter(b => b && b.in).length;
-      const incDone = incBreaks.filter(b => b && b.in).length;
-      if (curBreaks.length > incBreaks.length || (curBreaks.length === incBreaks.length && curDone > incDone)) {
-        merged.breaks = curBreaks;
-      }
-
-      // Union deduplicated biometric punch keys so re-imports never duplicate
-      const pSet = new Set([...(Array.isArray(cur.bioPunches) ? cur.bioPunches : []), ...(Array.isArray(r.bioPunches) ? r.bioPunches : [])].filter(Boolean));
-      if (pSet.size) merged.bioPunches = Array.from(pSet);
-
-      recordMap.set(r.id, merged);
+    // Existing records
+    for (const r of existing.records || []) {
+      if (r && r.id) recordMap.set(r.id, r);
     }
+
+    // Incoming records
+    for (const r of incoming.records || []) {
+      if (!r || !r.id) continue;
+      if (!recordMap.has(r.id)) {
+        recordMap.set(r.id, r);
+      } else {
+        const cur = recordMap.get(r.id);
+        const merged = { ...cur, ...r };
+
+        // Keep existing decision if incoming is still pending
+        if (cur.status && cur.status !== 'Pending Verification' && r.status === 'Pending Verification') {
+          merged.status = cur.status;
+          merged.verifiedBy = cur.verifiedBy;
+          merged.verifierSig = cur.verifierSig;
+          merged.decidedAt = cur.decidedAt;
+          merged.violation = cur.violation;
+          merged.remarks = cur.remarks;
+        }
+
+        // Keep existing timeout if incoming lacks it
+        if (cur.timeOut && !r.timeOut) {
+          merged.timeOut = cur.timeOut;
+          merged.timeOutItems = cur.timeOutItems;
+        }
+
+        // Keep longest break history; if equal length, prefer the one with more completed Break In timestamps
+        const curBreaks = Array.isArray(cur.breaks) ? cur.breaks : [];
+        const incBreaks = Array.isArray(r.breaks) ? r.breaks : [];
+        const curDone = curBreaks.filter(b => b && b.in).length;
+        const incDone = incBreaks.filter(b => b && b.in).length;
+        if (curBreaks.length > incBreaks.length || (curBreaks.length === incBreaks.length && curDone > incDone)) {
+          merged.breaks = curBreaks;
+        }
+
+        // Union deduplicated biometric punch keys so re-imports never duplicate
+        const pSet = new Set([...(Array.isArray(cur.bioPunches) ? cur.bioPunches : []), ...(Array.isArray(r.bioPunches) ? r.bioPunches : [])].filter(Boolean));
+        if (pSet.size) merged.bioPunches = Array.from(pSet);
+
+        recordMap.set(r.id, merged);
+      }
+    }
+
+    // Sort descending by timestamp
+    mergedRecords = Array.from(recordMap.values()).sort((a, b) => {
+      return new Date(b.timestamp || 0) - new Date(a.timestamp || 0);
+    });
+
+    mergedWeeks = { ...(existing.weeks || {}), ...(incoming.weeks || {}) };
+    mergedNoted = { ...(existing.notedWeeks || {}), ...(incoming.notedWeeks || {}) };
   }
-
-  // Sort descending by timestamp
-  const mergedRecords = Array.from(recordMap.values()).sort((a, b) => {
-    return new Date(b.timestamp || 0) - new Date(a.timestamp || 0);
-  });
-
-  const mergedWeeks = { ...(existing.weeks || {}), ...(incoming.weeks || {}) };
-  const mergedNoted = { ...(existing.notedWeeks || {}), ...(incoming.notedWeeks || {}) };
 
   // Merge saved personnel (preserve bioId and webauthnCredId; honor spUpdatedAt when provided)
   const exSpTs = Number(existing.spUpdatedAt) || 0;
@@ -165,6 +182,7 @@ function mergeData(existing, incoming) {
     sigs: mergedSigs,
     sigsUpdatedAt: mergedSigsTs,
     docControl: mergedDocControl,
+    recordsResetAt: mergedResetAt,
     updatedAt: Date.now()
   };
 }
@@ -222,7 +240,7 @@ const server = http.createServer((req, res) => {
 
   if (reqPath === '/api/clear' && req.method === 'POST') {
     const existing = readData();
-    const emptyData = { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: existing.sigs || [], sigsUpdatedAt: existing.sigsUpdatedAt || 0, docControl: existing.docControl || null, updatedAt: Date.now() };
+    const emptyData = { records: [], weeks: {}, notedWeeks: {}, sp: [], sigs: existing.sigs || [], sigsUpdatedAt: existing.sigsUpdatedAt || 0, docControl: existing.docControl || null, recordsResetAt: Date.now(), updatedAt: Date.now() };
     writeData(emptyData);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ success: true }));

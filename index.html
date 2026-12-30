@@ -146,6 +146,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <button class="tab" data-tab="violators">GMP Violators</button>
 <button class="tab" data-tab="doccontrol">Document Control</button>
 <button class="tab" data-tab="signatures">✍️ Signature Registry</button>
+<button class="tab" data-tab="resetdata" style="color:#a12620">🗑️ Reset Data</button>
 </div>
 
 <section id="register" class="screen">
@@ -747,6 +748,55 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
   <div id="sigRegList" style="margin-top:12px"></div>
 </div>
 </section>
+<section id="resetdata" class="screen hidden">
+<div class="panel">
+  <h2>🗑️ Reset Data (Admin Only)</h2>
+  <div class="note" style="background:#fff1f2;border-left-color:#e11d48;color:#9f1239">
+    <b>⚠️ Babala:</b> Permanenteng buburahin ang napiling data sa device na ito <b>at sa Supabase Cloud</b> (aapekto sa lahat ng naka-connect na tablets at PC). Mag-download muna ng backup bago mag-reset!
+  </div>
+
+  <div class="tiles" id="resetTiles"></div>
+
+  <div style="background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:14px;margin:14px 0">
+    <h3 style="margin:0 0 6px;color:#124d35">1. Download Backup Muna (Recommended)</h3>
+    <p class="muted" style="margin:0 0 10px">I-save ang kumpletong kopya ng lahat ng records, attendance, masterlist, enrolled faces, at signatures bilang <code>.json</code> file bago mag-reset.</p>
+    <button type="button" class="secondary" onclick="downloadGmpBackupJson()">📥 Download Full Backup (.json)</button>
+  </div>
+
+  <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:14px;margin:14px 0">
+    <h3 style="margin:0 0 6px;color:#1f2937">2. Admin Reset Password</h3>
+    <div class="field" style="max-width:340px">
+      <label for="resetAdminPass">Ilagay ang Admin Reset Password *</label>
+      <input type="password" id="resetAdminPass" autocomplete="new-password" placeholder="Ilagay ang Admin Reset Password...">
+      <div class="muted" style="margin-top:4px">Naka-mask ang password at hindi makikita habang tina-type.</div>
+    </div>
+  </div>
+
+  <h3 style="margin:16px 0 10px;color:#1f2937">3. Piliin ang Ire-reset</h3>
+  <div class="grid">
+    <div style="border:1.5px solid #f59e0b;border-radius:10px;padding:14px;background:#fffbeb;display:flex;flex-direction:column;gap:8px">
+      <div style="font-weight:800;font-size:14.5px;color:#92400e">A. Reset Today's Records Only</div>
+      <div class="muted" style="color:#78350f;flex:1">Buburahin lang ang <b>monitoring / attendance records ngayong araw</b> at ang <b>Today's Face Scan Log</b>. Mananatili ang nakaraang araw, Employee Masterlist, Enrolled Faces, Signatures, at Document Control.</div>
+      <button type="button" onclick="executeGmpReset('today')" style="background:#d97706;color:#fff;width:100%">📅 Reset Today's Records Only</button>
+    </div>
+
+    <div style="border:1.5px solid #e11d48;border-radius:10px;padding:14px;background:#fff1f2;display:flex;flex-direction:column;gap:8px">
+      <div style="font-weight:800;font-size:14.5px;color:#9f1239">B. Reset All Monitoring &amp; Attendance</div>
+      <div class="muted" style="color:#881337;flex:1">Buburahin ang <b>LAHAT</b> ng Monitoring Records, Attendance Records, Break Out/In logs, Violators, Weekly Reviewed/Noted, at Today's Face Scan Log. <b>Mananatili</b> ang Employee Masterlist, Enrolled Faces, Signatures, at Document Control.</div>
+      <button type="button" class="danger" onclick="executeGmpReset('records')" style="width:100%">🗑️ Reset All Monitoring Records</button>
+    </div>
+
+    <div style="border:2px solid #7f1d1d;border-radius:10px;padding:14px;background:#fef2f2;display:flex;flex-direction:column;gap:8px">
+      <div style="font-weight:800;font-size:14.5px;color:#7f1d1d">C. Full Factory Reset</div>
+      <div class="muted" style="color:#7f1d1d;flex:1">Buburahin ang <b>LAHAT</b>: Monitoring Records, Attendance, Weekly Reviews/Noted, Face Scan Log, <b>Employee Masterlist</b>, <b>Enrolled Faces</b>, at <b>Signature Registry</b>. Mananatili lang ang Document Control settings.</div>
+      <button type="button" onclick="executeGmpReset('all')" style="background:#7f1d1d;color:#fff;width:100%">☢️ Full Factory Reset</button>
+    </div>
+  </div>
+
+  <div id="resetDataMsg" class="note hidden" style="margin-top:14px;font-weight:700"></div>
+</div>
+</section>
+
 <section id="report" class="hidden">
 <div class="panel" id="reportContent"></div>
 <div class="actions no-print"><button onclick="window.print()">Print / Save as PDF</button><button class="secondary" id="backRecords">Back to Records</button></div>
@@ -780,6 +830,7 @@ const vBadge=r=>isV(r)?'<br><span class="vbadge">GMP VIOLATOR</span>':'';
 const fmt=d=>new Date(d).toLocaleString(),tIn=r=>r.timeIn||r.timestamp;
 function nowLocal(){let d=new Date();return ymd(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 let records=JSON.parse(localStorage.getItem('gmpLooseItemRecords')||'[]'),weeks=JSON.parse(localStorage.getItem('gmpWeeklyReviews')||'{}'),notedWeeks=JSON.parse(localStorage.getItem('gmpWeeklyNoted')||'{}'),currentReport=null,att=JSON.parse(localStorage.getItem('gmpAttendanceRecords')||'{}');
+let recordsResetAt=Number(localStorage.getItem('gmpRecordsResetAt')||0)||0;
 const DEFAULT_DOC_CONTROL={
   activeId:'baseline-03',
   code:'QAC001',
@@ -1018,6 +1069,7 @@ function getFullPayload(){
     sigs: window.SIG_REG || [],
     sigsUpdatedAt: Number(window.sigRegUpdatedAt) || 0,
     docControl: docControl,
+    recordsResetAt: Number(recordsResetAt) || 0,
     updatedAt: Date.now()
   };
 }
@@ -1028,6 +1080,7 @@ function saveLocal(){
   localStorage.setItem('gmpWeeklyReviews', JSON.stringify(weeks));
   localStorage.setItem('gmpWeeklyNoted', JSON.stringify(notedWeeks));
   try { localStorage.setItem('gmpDocumentControl', JSON.stringify(docControl)); } catch(e) {}
+  try { localStorage.setItem('gmpRecordsResetAt', String(Number(recordsResetAt) || 0)); } catch(e) {}
 }
 
 let syncDebounce = null;
@@ -1113,7 +1166,7 @@ async function fetchServerData(forceFull){
           .eq('room', 'gmp_loose_item')
           .single();
         if(!error && sRow && sRow.updated_at) lastServerUpdatedAt = sRow.updated_at;
-        if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp || sRow.data.sigs || sRow.data.docControl)){
+        if(!error && sRow && sRow.data && (sRow.data.records || sRow.data.weeks || sRow.data.sp || sRow.data.sigs || sRow.data.docControl || sRow.data.recordsResetAt)){
           cloudData = sRow.data;
         }
       } catch(e) {}
@@ -1125,7 +1178,7 @@ async function fetchServerData(forceFull){
         let r = await fetch('/api/data?t=' + Date.now());
         if(r.ok){
           let d = await r.json();
-          if(d && (d.records || d.weeks || d.sp || d.sigs || d.docControl)){
+          if(d && (d.records || d.weeks || d.sp || d.sigs || d.docControl || d.recordsResetAt)){
             cloudData = d;
           }
         }
@@ -1189,9 +1242,25 @@ function applyServerData(d, fromSync){
     docControl = normalizeDocControl(d.docControl);
     renderDocControlHeader();
   }
-  records = mergeClientAndServer(d.records, records);
-  if(d.weeks) weeks = { ...weeks, ...d.weeks };
-  if(d.notedWeeks) notedWeeks = { ...notedWeeks, ...d.notedWeeks };
+  const srvResetAt = Number(d.recordsResetAt) || 0;
+  const locResetAt = Number(recordsResetAt) || 0;
+  let localResetNewer = locResetAt > srvResetAt;
+  if(srvResetAt > locResetAt){
+    recordsResetAt = srvResetAt;
+    records = Array.isArray(d.records) ? d.records : [];
+    weeks = d.weeks ? { ...d.weeks } : {};
+    notedWeeks = d.notedWeeks ? { ...d.notedWeeks } : {};
+    Object.keys(att).forEach(k => delete att[k]);
+    if(typeof bioTapHistory !== 'undefined'){
+      bioTapHistory = [];
+      if(typeof saveBioTapHistory === 'function') saveBioTapHistory();
+    }
+    localMissingOnServer = false;
+  } else if(!localResetNewer){
+    records = mergeClientAndServer(d.records, records);
+    if(d.weeks) weeks = { ...weeks, ...d.weeks };
+    if(d.notedWeeks) notedWeeks = { ...notedWeeks, ...d.notedWeeks };
+  }
   let srvSpTs = Number(d.spUpdatedAt) || 0;
   let locSpTs = Number(window.spUpdatedAt) || 0;
   let localSpNewer = locSpTs > srvSpTs;
@@ -1255,7 +1324,7 @@ function applyServerData(d, fromSync){
   }
   saveLocal();
   renderActiveTab();
-  if((localMissingOnServer || localDocNewer || localSpNewer || localSigNewer) && !fromSync){
+  if((localMissingOnServer || localResetNewer || localDocNewer || localSpNewer || localSigNewer) && !fromSync){
     syncToServer();
   }
 }
@@ -1270,13 +1339,14 @@ function renderActiveTab(){
   else if(currentTab==='monthly')renderMonthly();
   else if(currentTab==='doccontrol')renderDocControl();
   else if(currentTab==='signatures')window.sigRegRefreshUi&&window.sigRegRefreshUi();
+  else if(currentTab==='resetdata'&&typeof renderResetTab==='function')renderResetTab();
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();if(currentTab==='register'&&tab!=='register'&&typeof stopRegFaceScan==='function')stopRegFaceScan(true);currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();if(typeof faceUiView!=='undefined'&&faceUiView==='scan'&&typeof faceRunning!=='undefined'&&!faceRunning&&typeof startFaceCamera==='function'){setTimeout(()=>{if(currentTab==='biometrics'&&faceUiView==='scan'&&!faceRunning)startFaceCamera();},120);}}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
+function showTab(tab){if(currentTab==='biometrics'&&tab!=='biometrics'&&typeof stopFaceCamera==='function')stopFaceCamera();if(currentTab==='register'&&tab!=='register'&&typeof stopRegFaceScan==='function')stopRegFaceScan(true);currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();if(typeof faceUiView!=='undefined'&&faceUiView==='scan'&&typeof faceRunning!=='undefined'&&!faceRunning&&typeof startFaceCamera==='function'){setTimeout(()=>{if(currentTab==='biometrics'&&faceUiView==='scan'&&!faceRunning)startFaceCamera();},120);}}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}if(tab==='resetdata'&&typeof renderResetTab==='function')renderResetTab();}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -4785,6 +4855,221 @@ renderBiometrics = function(){
   syncFaceControlsUi();
   renderFaceDirectory();
   updateFaceEnrollPanel();
+};
+
+
+// ===== ADMIN RESET DATA TAB (Salted SHA-256 Protected + Cloud Reset Watermark) =====
+const RESET_ADMIN_SALT = 'mhc-gmp-reset-v1:';
+const RESET_ADMIN_HASH = '8921da08bd164642b0b2eec72aecd1d80be990b6fdf9b64f1b6e70dc36e5c1d2';
+
+function sha256FallbackHex(ascii){
+  function rightRotate(v, a){ return (v >>> a) | (v << (32 - a)); }
+  const mathPow = Math.pow, maxWord = mathPow(2, 32);
+  let i, j, result = '';
+  const words = [], asciiBitLength = ascii.length * 8;
+  let hash = sha256FallbackHex.h = sha256FallbackHex.h || [];
+  let k = sha256FallbackHex.k = sha256FallbackHex.k || [];
+  let primeCounter = k.length;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += '\x80';
+  while (ascii.length % 64 - 56) ascii += '\x00';
+  for (i = 0; i < ascii.length; i++) {
+    j = ascii.charCodeAt(i);
+    if (j >> 8) return '';
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = ((asciiBitLength / maxWord) | 0);
+  words[words.length] = (asciiBitLength);
+  let h = hash.slice(0);
+  for (j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16), oldHash = h.slice(0);
+    for (i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = h[0], e = h[4];
+      const temp1 = h[7]
+        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+        + ((e & h[5]) ^ ((~e) & h[6]))
+        + k[i]
+        + (w[i] = (i < 16) ? w[i] : (
+            w[i - 16]
+            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+            + w[i - 7]
+            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+          ) | 0);
+      const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+        + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+      h = [(temp1 + temp2) | 0].concat(h);
+      h[4] = (h[4] + temp1) | 0;
+      h.pop();
+    }
+    for (i = 0; i < 8; i++) h[i] = (h[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) {
+    for (j = 3; j + 1; j--) {
+      const b = (h[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+async function verifyResetAdminPassword(input){
+  const raw = String(input || '');
+  const salted = RESET_ADMIN_SALT + raw;
+  try {
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(salted));
+      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return hex === RESET_ADMIN_HASH;
+    }
+  } catch(e) {}
+  return sha256FallbackHex(salted) === RESET_ADMIN_HASH;
+}
+
+function showResetDataMsg(text, isErr){
+  const el = $('resetDataMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.style.background = isErr ? '#fff1f2' : '#e9f7ef';
+  el.style.borderColor = isErr ? '#e11d48' : '#176b45';
+  el.style.color = isErr ? '#9f1239' : '#124d35';
+  el.classList.remove('hidden');
+}
+
+window.renderResetTab = function(){
+  const tiles = $('resetTiles');
+  if (!tiles) return;
+  const today = ymd(new Date());
+  const todayCount = records.filter(r => dayKey(r) === today || ymd(new Date(tIn(r))) === today).length;
+  const weeklyCount = Object.keys(weeks || {}).length + Object.keys(notedWeeks || {}).length;
+  const empCount = Array.isArray(window.SP) ? window.SP.length : 0;
+  const faceCount = typeof getEnrolledFaceEmployees === 'function' ? getEnrolledFaceEmployees().length : 0;
+  const sigCount = Array.isArray(window.SIG_REG) ? window.SIG_REG.length : 0;
+  tiles.innerHTML =
+    '<div class="tile"><b>' + records.length + '</b><span>Total Monitoring Records</span></div>' +
+    '<div class="tile"><b>' + todayCount + '</b><span>Today\'s Records</span></div>' +
+    '<div class="tile"><b>' + weeklyCount + '</b><span>Weekly Reviewed / Noted</span></div>' +
+    '<div class="tile"><b>' + empCount + '</b><span>Employee Masterlist</span></div>' +
+    '<div class="tile"><b>' + faceCount + '</b><span>Enrolled Faces</span></div>' +
+    '<div class="tile"><b>' + sigCount + '</b><span>Signature Registry</span></div>';
+};
+
+window.downloadGmpBackupJson = function(){
+  try {
+    const payload = getFullPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'MHC_GMP_Backup_' + ymd(new Date()) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showResetDataMsg('✔ Na-download na ang full backup JSON file.', false);
+  } catch(err) {
+    showResetDataMsg('❌ Hindi ma-download ang backup: ' + (err && err.message ? err.message : 'Error'), true);
+  }
+};
+
+window.executeGmpReset = async function(mode){
+  const pwEl = $('resetAdminPass');
+  const pwVal = pwEl ? pwEl.value : '';
+  const okPw = await verifyResetAdminPassword(pwVal);
+  if (!okPw) {
+    if (pwEl) { pwEl.value = ''; pwEl.focus(); }
+    showResetDataMsg('❌ Mali ang Admin Reset Password.', true);
+    return;
+  }
+
+  const today = ymd(new Date());
+  let confirmMsg = '';
+  let doneMsg = '';
+  if (mode === 'today') {
+    confirmMsg = 'Sigurado ka bang gusto mong i-RESET ang records NGAYONG ARAW (' + today + ') at Today\'s Face Scan Log?\n\nMananatili ang nakaraang araw, Employee Masterlist, Enrolled Faces, at Signatures.';
+    doneMsg = '✅ Na-reset na ang records ngayong araw (' + today + ') at na-sync sa Cloud!';
+  } else if (mode === 'records') {
+    confirmMsg = 'Sigurado ka bang gusto mong BURAHIN ANG LAHAT ng Monitoring Records, Attendance, Break logs, Violators, Weekly Reviewed/Noted, at Today\'s Face Scan Log?\n\nMananatili ang Employee Masterlist, Enrolled Faces, Signatures, at Document Control.';
+    doneMsg = '✅ Na-reset na ang LAHAT ng Monitoring & Attendance Records at na-sync sa Cloud!';
+  } else if (mode === 'all') {
+    confirmMsg = '⚠️ FULL FACTORY RESET!\n\nBuburahin ang LAHAT ng Monitoring Records, Attendance, Weekly Reviews, Face Scan Log, Employee Masterlist, Enrolled Faces, at Signature Registry (mananatili lang ang Document Control).\n\nItuloy?';
+    doneMsg = '✅ Tapos na ang Full Factory Reset at na-sync sa Cloud!';
+  } else {
+    return;
+  }
+
+  if (!confirm(confirmMsg)) {
+    return;
+  }
+
+  if (pwEl) pwEl.value = '';
+  clearTimeout(syncDebounce);
+
+  if (mode === 'today') {
+    records = records.filter(r => dayKey(r) !== today && ymd(new Date(tIn(r))) !== today);
+    Object.keys(att).forEach(k => delete att[k]);
+    if (typeof bioTapHistory !== 'undefined') {
+      bioTapHistory = [];
+      if (typeof saveBioTapHistory === 'function') saveBioTapHistory();
+    }
+    bioLastUndo = null;
+    recordsResetAt = Date.now();
+  } else if (mode === 'records') {
+    records = [];
+    weeks = {};
+    notedWeeks = {};
+    Object.keys(att).forEach(k => delete att[k]);
+    if (typeof bioTapHistory !== 'undefined') {
+      bioTapHistory = [];
+      if (typeof saveBioTapHistory === 'function') saveBioTapHistory();
+    }
+    bioLastUndo = null;
+    recordsResetAt = Date.now();
+  } else if (mode === 'all') {
+    records = [];
+    weeks = {};
+    notedWeeks = {};
+    Object.keys(att).forEach(k => delete att[k]);
+    if (typeof bioTapHistory !== 'undefined') {
+      bioTapHistory = [];
+      if (typeof saveBioTapHistory === 'function') saveBioTapHistory();
+    }
+    bioLastUndo = null;
+    recordsResetAt = Date.now();
+    if (Array.isArray(window.SP)) {
+      window.SP.splice(0, window.SP.length);
+      window.spUpdatedAt = Date.now();
+      if (window.spSaveLocal) window.spSaveLocal();
+      if (window.spRender) window.spRender();
+    }
+    if (Array.isArray(window.SIG_REG)) {
+      window.SIG_REG.splice(0, window.SIG_REG.length);
+      window.sigRegUpdatedAt = Date.now();
+      if (window.sigRegSaveLocal) window.sigRegSaveLocal();
+      if (window.sigRegRefreshUi) window.sigRegRefreshUi();
+    }
+    try { localStorage.removeItem('gmpShiftVerifierSig'); } catch(e) {}
+    window.shiftVerifierSig = '';
+  }
+
+  saveLocal();
+  renderResetTab();
+  if (typeof renderRecords === 'function') renderRecords();
+  if (typeof renderBiometrics === 'function') renderBiometrics();
+
+  // Wait briefly if an earlier sync is in flight so cloud upsert is guaranteed
+  let waitCount = 0;
+  while (isSyncing && waitCount < 30) {
+    await new Promise(r => setTimeout(r, 100));
+    waitCount++;
+  }
+  await syncToServer();
+  renderResetTab();
+  showResetDataMsg(doneMsg, false);
 };
 
 renderDocControlHeader();
