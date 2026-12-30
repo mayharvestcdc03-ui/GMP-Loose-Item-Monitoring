@@ -55,6 +55,27 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:9px;borde
 label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 @media print{tr,img{page-break-inside:avoid}}
 @page{size:landscape;margin:10mm}
+.bio-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.bio-badges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bio-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:#eaf5ee;color:#17633d;border:1px solid #b7d6c2}
+.bio-pill.off{background:#f3f4f6;color:#4b5563;border-color:#d1d5db}
+.bio-pill.err{background:#fff1f2;color:#9f1239;border-color:#fda4af}
+.bio-modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bio-mode{padding:8px 14px;border-radius:9px;border:1.5px solid #cfe3d5;background:#fff;color:#124d35;font-weight:700;font-size:13px;cursor:pointer}
+.bio-mode.active{background:#176b45;color:#fff;border-color:#176b45;box-shadow:0 2px 6px rgba(23,107,69,.25)}
+.bio-scan-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.bio-scan-input{flex:1;min-width:260px;font-size:19px!important;font-weight:700;padding:14px 16px!important;border:2.5px solid #176b45!important;border-radius:10px!important;background:#f7fbf8!important;letter-spacing:.3px}
+.bio-scan-input:focus{outline:none;background:#fff!important;box-shadow:0 0 0 4px rgba(23,107,69,.18)}
+.bio-card{margin-top:14px;border-radius:12px;padding:16px 18px;border:2px solid #cfe3d5;background:#f7fbf8;transition:all .2s ease}
+.bio-card.in{background:#e9f7ef;border-color:#176b45}
+.bio-card.breakOut{background:#fff8e7;border-color:#b9770e}
+.bio-card.breakIn{background:#e6f6f7;border-color:#0f766e}
+.bio-card.out{background:#eef4ff;border-color:#1d4ed8}
+.bio-card.warn{background:#fffbeb;border-color:#d97706}
+.bio-card.err{background:#fff1f2;border-color:#e11d48}
+.bio-action-lbl{font-size:24px;font-weight:900;letter-spacing:.4px}
+.bio-meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:13.5px;color:#1f2937}
+@media print{#biometrics .no-print{display:none!important}}
 </style>
 </head>
 <body>
@@ -62,6 +83,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <main>
 <div class="tabs no-print">
 <button class="tab active" data-tab="register">Personnel Registration</button>
+<button class="tab" data-tab="biometrics">🧬 Biometrics Tap</button>
 <button class="tab" data-tab="verify">Reviewer Verification</button>
 <button class="tab" data-tab="breaks">Break Out / Break In</button>
 <button class="tab" data-tab="records">Monitoring Records</button>
@@ -101,7 +123,7 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <label class="check" style="margin-left:auto;font-size:12.5px"><input type="checkbox" id="empCsvReplace"> Replace existing list</label>
 </div>
 <div id="empCsvMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
-<div class="muted" style="margin-top:8px">Supported CSV columns: <b>Employee No</b>, <b>Full Name</b> (o Last Name + First Name), <b>Company / Agency</b>, <b>Area</b>, <b>Shift</b>, <b>Assigned Dress Code</b>. Naka-sync ito sa Cloud sa lahat ng devices.</div>
+<div class="muted" style="margin-top:8px">Supported CSV columns: <b>Employee No</b>, <b>Full Name</b> (o Last Name + First Name), <b>Company / Agency</b>, <b>Area</b>, <b>Shift</b>, <b>Assigned Dress Code</b>, <b>Biometric / Card ID</b> (optional). Naka-sync ito sa Cloud sa lahat ng devices.</div>
 <input id="spSearch" placeholder="Search Employee No., Name, Agency, or Area..." style="margin-top:8px">
 <div id="spManage" style="margin-top:8px"></div>
 </details>
@@ -127,6 +149,82 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <p class="muted">Leave the item blank if no loose items are being brought in.</p>
 <label class="check" style="margin-top:12px"><input type="checkbox" id="declaration"><span><b>I declare that the information and loose items listed above are complete and accurate</b></span></label>
 <div class="actions"><button id="submitRecord">Submit Registration</button><button class="secondary" id="resetForm">Clear Form</button></div>
+</div>
+</section>
+
+<section id="biometrics" class="screen hidden">
+<div class="panel">
+  <div class="bio-head">
+    <div>
+      <h2 style="margin:0">🧬 Biometrics / RFID Tap Station</h2>
+      <p class="muted" style="margin:3px 0 0">I-tap ang USB Fingerprint / RFID Card o i-type ang Employee No. para sa automatic <b>Time In • Break Out • Break In • Time Out</b>.</p>
+    </div>
+    <div class="bio-badges no-print">
+      <span class="bio-pill" id="bioHidBadge">🟢 USB Scanner Ready</span>
+      <button type="button" class="small secondary" id="bioBridgeBtn" onclick="toggleBioBridge()" title="Connect sa local biometric-bridge.js (127.0.0.1:4371)">⚪ Bridge Off</button>
+      <button type="button" class="small secondary" id="bioSoundBtn" onclick="toggleBioSound()">🔊 Sound ON</button>
+      <label class="check" style="margin:0;font-size:12px;gap:5px;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:4px 8px">
+        <span>Cooldown:</span>
+        <select id="bioCooldown" style="width:auto;padding:2px 4px;font-size:12px;border:none;background:transparent;font-weight:700" onchange="setBioCooldown(this.value)">
+          <option value="0">0 min</option>
+          <option value="1">1 min</option>
+          <option value="3" selected>3 min</option>
+          <option value="5">5 min</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="bio-modes no-print" id="bioModeBar">
+    <button type="button" class="bio-mode active" data-bmode="auto" onclick="setBioMode('auto')">⚡ Auto (Smart Sequence)</button>
+    <button type="button" class="bio-mode" data-bmode="in" onclick="setBioMode('in')">🟢 Time In [F1]</button>
+    <button type="button" class="bio-mode" data-bmode="breakOut" onclick="setBioMode('breakOut')">☕ Break Out [F2]</button>
+    <button type="button" class="bio-mode" data-bmode="breakIn" onclick="setBioMode('breakIn')">🔙 Break In [F3]</button>
+    <button type="button" class="bio-mode" data-bmode="out" onclick="setBioMode('out')">🚪 Time Out [F4]</button>
+  </div>
+  <p class="muted no-print" style="margin:0 0 10px;font-size:12.5px"><b>Smart Sequence:</b> 1st tap = Time In (Pending Verification para sa 1-click Allow Enter ng Line Inspector) → 2nd tap = Break Out → 3rd tap = Break In → 4th tap = Time Out. Suportado rin ang prefixes (<b>IN:</b>, <b>BOUT:</b>, <b>BIN:</b>, <b>OUT:</b>) at ZKTeco suffixes (<b>|0</b>, <b>|1</b>, <b>|2</b>, <b>|3</b>).</p>
+
+  <div class="bio-scan-bar no-print">
+    <input id="bioScanInput" class="bio-scan-input" placeholder="I-tap ang RFID Card / Fingerprint / i-type ang Employee No. + Enter..." autocomplete="off" autofocus>
+    <button type="button" id="btnBioSubmit" onclick="submitBioInput()" style="font-size:15px;font-weight:700;padding:12px 20px">✔ Log Tap</button>
+    <button type="button" id="btnWinHelloScan" class="secondary" onclick="scanWinHelloFingerprint()" style="font-size:13.5px;font-weight:700;padding:12px 14px" title="Gamitin ang Windows Hello USB Fingerprint Reader">🔐 Windows Hello</button>
+    <button type="button" id="btnBioUndo" class="secondary" onclick="undoLastBioTap()" disabled style="font-size:13.5px;font-weight:700;padding:12px 14px">↩ Undo</button>
+  </div>
+
+  <div id="bioResultCard" class="bio-card">
+    <div style="font-weight:700;font-size:16px;color:#124d35">Ready para sa susunod na tap…</div>
+    <div class="muted" style="margin-top:4px">Panatilihing nakabukas ang tab na ito sa entrance PC. Automatic nang naka-focus ang scan box para mabilis ang tap ng empleyado.</div>
+  </div>
+
+  <details id="bioEnrollDetails" class="no-print" style="margin-top:14px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:10px;padding:10px 12px">
+    <summary style="cursor:pointer;font-weight:700;color:#124d35">🔗 Enroll / Link Biometric ID, RFID Card, o Windows Hello Fingerprint sa Employee</summary>
+    <div class="grid" style="margin-top:10px;align-items:flex-end">
+      <div class="field">
+        <label>Piliin ang Employee (from Masterlist) *</label>
+        <input id="bioEnrollEmp" list="spList" placeholder="I-type ang pangalan o piliin..." autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Biometric / RFID Card ID</label>
+        <input id="bioEnrollCode" placeholder="I-tap ang card o i-type ang Bio ID..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();saveBioEnroll();}">
+      </div>
+      <div class="field" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" onclick="saveBioEnroll()" style="flex:1;min-width:140px;font-weight:700">💾 Save Card / Bio ID</button>
+        <button type="button" class="secondary" onclick="enrollWinHelloFingerprint()" style="flex:1;min-width:160px;font-weight:700">🔐 Enroll Fingerprint</button>
+      </div>
+    </div>
+    <div id="bioEnrollMsg" class="note hidden" style="margin-top:8px;font-weight:700"></div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px"><b>Tip:</b> Para sa USB Fingerprint Reader na may sariling SDK (hal. ZKTeco Live20R / DigitalPersona), i-run ang <code>node biometric-bridge.js</code> sa entrance PC at i-click ang <b>Bridge Off</b> button sa itaas.</p>
+  </details>
+</div>
+
+<div class="panel">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+    <h3 style="margin:0">Live Attendance Summary (Today)</h3>
+    <button type="button" class="small secondary no-print" onclick="showTab('verify')">➜ Pumunta sa Reviewer Verification</button>
+  </div>
+  <div class="tiles" id="bioTiles"></div>
+  <h3 style="margin-top:16px">Today's Biometric Tap Log</h3>
+  <div id="bioTapLog"></div>
 </div>
 </section>
 
@@ -837,8 +935,12 @@ function mergeClientAndServer(srvRecords, locRecords){
         merged.timeOut=cur.timeOut;
         merged.timeOutItems=cur.timeOutItems;
       }
-      if((cur.breaks||[]).length>(r.breaks||[]).length){
-        merged.breaks=cur.breaks;
+      const curBrk=Array.isArray(cur.breaks)?cur.breaks:[];
+      const srvBrk=Array.isArray(r.breaks)?r.breaks:[];
+      const curDone=curBrk.filter(b=>b&&b.in).length;
+      const srvDone=srvBrk.filter(b=>b&&b.in).length;
+      if(curBrk.length>srvBrk.length||(curBrk.length===srvBrk.length&&curDone>srvDone)){
+        merged.breaks=curBrk;
       }
       map.set(r.id,merged);
     }
@@ -885,6 +987,8 @@ function applyServerData(d, fromSync){
         spMap.set(k, prev ? {
           empNo: norm.empNo || prev.empNo || '',
           name: norm.name || prev.name || '',
+          bioId: norm.bioId || prev.bioId || '',
+          webauthnCredId: norm.webauthnCredId || prev.webauthnCredId || '',
           agency: norm.agency || prev.agency || '',
           other: norm.agency ? (norm.other || '') : (prev.other || ''),
           area: norm.area || prev.area || '',
@@ -925,7 +1029,8 @@ function applyServerData(d, fromSync){
   }
 }
 function renderActiveTab(){
-  if(currentTab==='verify')refreshReview();
+  if(currentTab==='biometrics')renderBiometrics();
+  else if(currentTab==='verify')refreshReview();
   else if(currentTab==='records')renderRecords();
   else if(currentTab==='violators')renderViolators();
   else if(currentTab==='breaks')renderBreaks();
@@ -940,7 +1045,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 function wk(d){d=new Date(d);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)}
 function wkLabel(k){let s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);let f=x=>x.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});return f(s)+' – '+f(e)}
 const wr=r=>weeks[wk(r.timestamp)];const nb=r=>notedWeeks[wk(r.timestamp)];
-function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
+function showTab(tab){currentTab=tab;document.querySelectorAll('.screen').forEach(x=>x.classList.add('hidden'));$('report').classList.add('hidden');$(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='verify')refreshReview();if(tab==='weekly')initWeekly();if(tab==='noted')initNoted();if(tab==='records')renderRecords();if(tab==='violators')renderViolators();if(tab==='daily')renderDaily();if(tab==='monthly')renderMonthly();if(tab==='breaks')renderBreaks();if(tab==='attendance')renderAttendance();if(tab==='doccontrol'){if(!window._dcFormInited){prefillDocForm();window._dcFormInited=true;}renderDocControl();}if(tab==='biometrics'){renderBiometrics();setTimeout(()=>{if($('bioScanInput'))$('bioScanInput').focus();},60);}if(tab==='signatures'){window.initSigRegTab&&window.initSigRegTab();}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 const LOOSE_OPTS=['Ballpen','Clip board','Cellphone','Calculator','Paper','Eyeglasses','Test strip','Thermometer','Weighing scale','Flashlight','Inspection mirror','Others'];
@@ -1476,6 +1581,7 @@ window.SP=SP;
 window.spUpdatedAt=spUpdatedAt;
 const spKey=n=>nm({person:n});
 const normEmpNo=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,'');
+const normBioId=v=>String(v||'').trim().toUpperCase().replace(/\s+/g,'');
 function spSplit(a){let m=String(a||'').match(/^Others \((.*)\)$/);return m?{agency:'Others',other:m[1]}:{agency:a||'',other:''}}
 function spSplitArea(a){let m=String(a||'').match(/^Others \((.*)\)$/);return m?{area:'Others',areaOther:m[1]}:{area:a||'',areaOther:''}}
 function spNormalizeEntry(p){
@@ -1486,6 +1592,8 @@ function spNormalizeEntry(p){
   return {
     empNo: p && p.empNo ? String(p.empNo).trim() : '',
     name: p && p.name ? String(p.name).trim() : '',
+    bioId: p && p.bioId ? String(p.bioId).trim() : '',
+    webauthnCredId: p && p.webauthnCredId ? String(p.webauthnCredId).trim() : '',
     agency: ag.agency,
     other: (p && p.other ? String(p.other).trim() : '') || ag.other || '',
     area: ar.area,
@@ -1527,6 +1635,22 @@ function findEmployeeByNo(raw){
     if(matches.length===1)return matches[0];
   }
   return null;
+}
+
+function findEmployeeByBiometricOrNo(raw){
+  const q=normBioId(raw);
+  if(!q)return null;
+  const exactBio=SP.find(p=>normBioId(p.bioId)===q);
+  if(exactBio)return exactBio;
+  if(/^\d+$/.test(q)){
+    const stripped=q.replace(/^0+/,'')||'0';
+    const bioMatches=SP.filter(p=>{
+      const pb=normBioId(p.bioId);
+      return /^\d+$/.test(pb)&&((pb.replace(/^0+/,'')||'0')===stripped);
+    });
+    if(bioMatches.length===1)return bioMatches[0];
+  }
+  return findEmployeeByNo(raw);
 }
 
 function matchSelectOption(selectId, rawVal){
@@ -1702,6 +1826,8 @@ function rememberPerson(rec){
   const o={
     empNo:empNo||prev.empNo||'',
     name:rec.person||prev.name||'',
+    bioId:rec.bioId||prev.bioId||'',
+    webauthnCredId:prev.webauthnCredId||'',
     agency:a.agency||prev.agency||'',
     other:a.agency==='Others'?a.other:(a.agency?'':(prev.other||'')),
     area:ar.area||prev.area||'',
@@ -1759,6 +1885,7 @@ function mapCsvRowsToEmployees(rows){
   const HDR_AREA=['area','department','dept','section','line','location'];
   const HDR_SHIFT=['shift','schedule','sched'];
   const HDR_DRESS=['assigneddresscode','assigneddress','dresscode','dress','uniform','uniformdresscode','ppe'];
+  const HDR_BIO=['biometricid','bioid','carduid','cardid','rfid','rfiduid','cardno','cardnumber','fingerprintid','biometric','badgeuid'];
   const findCol=keys=>firstNorm.findIndex(h=>keys.includes(h));
 
   let colEmp=findCol(HDR_EMP);
@@ -1770,13 +1897,14 @@ function mapCsvRowsToEmployees(rows){
   let colArea=findCol(HDR_AREA);
   let colShift=findCol(HDR_SHIFT);
   let colDress=findCol(HDR_DRESS);
+  let colBio=findCol(HDR_BIO);
 
-  const hasHeader=(colEmp>=0||colName>=0||colLast>=0||colFirst>=0||colAgency>=0||colArea>=0||colShift>=0||colDress>=0);
+  const hasHeader=(colEmp>=0||colName>=0||colLast>=0||colFirst>=0||colAgency>=0||colArea>=0||colShift>=0||colDress>=0||colBio>=0);
   let startIdx=0;
   if(hasHeader){
     startIdx=1;
   }else{
-    colEmp=0;colName=1;colAgency=2;colArea=3;colShift=4;colDress=5;
+    colEmp=0;colName=1;colAgency=2;colArea=3;colShift=4;colDress=5;colBio=6;
   }
 
   const items=[];
@@ -1800,6 +1928,8 @@ function mapCsvRowsToEmployees(rows){
     items.push({
       empNo,
       name,
+      bioId:pick(r,colBio),
+      webauthnCredId:'',
       agency:ag.value,
       other:ag.other,
       area:ar.value,
@@ -1836,6 +1966,8 @@ function importEmployeeCsvText(text, replaceMode){
         SP[idx]={
           empNo:item.empNo||prev.empNo||'',
           name:item.name||prev.name||'',
+          bioId:item.bioId||prev.bioId||'',
+          webauthnCredId:prev.webauthnCredId||'',
           agency:item.agency||prev.agency||'',
           other:item.agency==='Others'?item.other:(item.agency?'':(prev.other||'')),
           area:item.area||prev.area||'',
@@ -1875,12 +2007,12 @@ function spRender(){
   const q=($('spSearch')?$('spSearch').value:'').trim().toLowerCase();
   const filtered=SP.map((x,idx)=>({x,idx})).filter(({x})=>{
     if(!q)return true;
-    const hay=[x.empNo,x.name,x.agency,x.other,x.area,x.areaOther,x.shift,x.dress].join(' ').toLowerCase();
+    const hay=[x.empNo,x.name,x.bioId,x.agency,x.other,x.area,x.areaOther,x.shift,x.dress].join(' ').toLowerCase();
     return hay.includes(q);
   });
   const shown=filtered.slice(0,300);
   $('spManage').innerHTML=filtered.length
-    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
+    ? '<div style="max-height:280px;overflow:auto"><table><thead><tr><th>Emp No.</th><th>Bio / Card ID</th><th>Name</th><th>Company / Agency</th><th>Area</th><th>Shift</th><th>Dress Code</th><th class="no-print"></th></tr></thead><tbody>'+shown.map(({x,idx})=>'<tr><td><b>'+esc(x.empNo||'—')+'</b></td><td>'+esc(x.bioId||'—')+(x.webauthnCredId?' 🔐':'')+'</td><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.agency==='Others'?'Others ('+(x.other||'')+')':(x.agency||'—'))+'</td><td>'+esc(x.area==='Others'?'Others ('+(x.areaOther||'')+')':(x.area||'—'))+'</td><td>'+esc(x.shift||'—')+'</td><td>'+esc(x.dress||'—')+'</td><td class="no-print"><button type="button" class="small danger" onclick="spRemove('+idx+')">Remove</button></td></tr>').join('')+'</tbody></table>'+(filtered.length>shown.length?'<p class="muted" style="margin:6px 0 0">Showing first '+shown.length+' of '+filtered.length+' matching employees. Use search to narrow down.</p>':'')+'</div>'
     : (SP.length?'<p class="muted">Walang match sa search mo.</p>':'<p class="muted">No saved personnel yet. Mag-upload ng CSV masterlist o mag-submit ng registration.</p>');
 }
 
@@ -1939,17 +2071,17 @@ if($('empCsvInput'))$('empCsvInput').addEventListener('change',e=>{
 });
 if($('btnDownloadEmpTpl'))$('btnDownloadEmpTpl').onclick=()=>{
   csvDl([
-    ['Employee No','Full Name','Company / Agency','Area','Shift','Assigned Dress Code'],
-    ['MHC-0001','Dela Cruz, Juan','Direct','Basic-Clean','Day Shift','Production Uniform'],
-    ['MHC-0002','Santos, Maria','Workbridge','Further','Mid Shift','Production Uniform'],
-    ['MHC-0003','Reyes, Pedro','Top Jinzai','Warehouse','Night Shift','Warehouse Uniform']
+    ['Employee No','Full Name','Company / Agency','Area','Shift','Assigned Dress Code','Biometric / Card ID'],
+    ['MHC-0001','Dela Cruz, Juan','Direct','Basic-Clean','Day Shift','Production Uniform','00012345'],
+    ['MHC-0002','Santos, Maria','Workbridge','Further','Mid Shift','Production Uniform','00012346'],
+    ['MHC-0003','Reyes, Pedro','Top Jinzai','Warehouse','Night Shift','Warehouse Uniform','00012347']
   ],'GMP_Employee_Masterlist_Template.csv');
 };
 if($('btnExportEmpCsv'))$('btnExportEmpCsv').onclick=()=>{
   if(!SP.length){alert('Walang laman ang Employee Masterlist.');return;}
   csvDl([
-    ['Employee No','Full Name','Company / Agency','Area','Shift','Assigned Dress Code'],
-    ...SP.map(x=>[x.empNo||'',x.name||'',x.agency==='Others'?(x.other||'Others'):(x.agency||''),x.area==='Others'?(x.areaOther||'Others'):(x.area||''),x.shift||'',x.dress||''])
+    ['Employee No','Full Name','Company / Agency','Area','Shift','Assigned Dress Code','Biometric / Card ID'],
+    ...SP.map(x=>[x.empNo||'',x.name||'',x.agency==='Others'?(x.other||'Others'):(x.agency||''),x.area==='Others'?(x.areaOther||'Others'):(x.area||''),x.shift||'',x.dress||'',x.bioId||''])
   ],'GMP_Employee_Masterlist.csv');
 };
 if($('btnClearEmpList'))$('btnClearEmpList').onclick=()=>{
@@ -2409,6 +2541,568 @@ if($('btnSaveSigReg'))$('btnSaveSigReg').onclick=()=>{
 };
 
 refreshSigDatalists();
+
+/* ===== Biometrics / RFID Tap Engine (Time In • Break Out • Break In • Time Out) ===== */
+let bioMode = 'auto';
+let bioSoundOn = localStorage.getItem('gmpBioSound') !== '0';
+let bioCooldownMin = Number(localStorage.getItem('gmpBioCooldownMin') ?? 3);
+if (!Number.isFinite(bioCooldownMin) || bioCooldownMin < 0) bioCooldownMin = 3;
+let bioLastUndo = null;
+let bioTapHistory = [];
+try { bioTapHistory = JSON.parse(localStorage.getItem('gmpBioTapHistory') || '[]'); } catch(e) {}
+if (!Array.isArray(bioTapHistory)) bioTapHistory = [];
+let bioBridgeSource = null;
+
+function saveBioTapHistory(){
+  const today = ymd(new Date());
+  bioTapHistory = bioTapHistory.filter(t => t && t.ts && ymd(new Date(t.ts)) === today).slice(0, 300);
+  try { localStorage.setItem('gmpBioTapHistory', JSON.stringify(bioTapHistory)); } catch(e) {}
+}
+
+function parseBioPayload(raw){
+  const s = String(raw || '').trim();
+  if (!s) return { code: '', deviceMode: '' };
+  const pref = s.match(/^(IN|TIMEIN|TIME-IN|CHECKIN|OUT|TIMEOUT|TIME-OUT|CHECKOUT|BOUT|BREAKOUT|BREAK-OUT|BIN|BREAKIN|BREAK-IN)\s*[:=]\s*(.+)$/i);
+  if (pref) {
+    const tag = pref[1].toUpperCase();
+    let dm = '';
+    if (/^(IN|TIMEIN|TIME-IN|CHECKIN)$/.test(tag)) dm = 'in';
+    else if (/^(OUT|TIMEOUT|TIME-OUT|CHECKOUT)$/.test(tag)) dm = 'out';
+    else if (/^(BOUT|BREAKOUT|BREAK-OUT)$/.test(tag)) dm = 'breakOut';
+    else if (/^(BIN|BREAKIN|BREAK-IN)$/.test(tag)) dm = 'breakIn';
+    return { code: pref[2].trim(), deviceMode: dm };
+  }
+  const suf = s.match(/^(.+?)\|([0123])$/);
+  if (suf) {
+    const map = { '0': 'in', '1': 'out', '2': 'breakOut', '3': 'breakIn' };
+    return { code: suf[1].trim(), deviceMode: map[suf[2]] || '' };
+  }
+  return { code: s, deviceMode: '' };
+}
+
+function inferShiftByClock(dateObj){
+  const h = (dateObj || new Date()).getHours();
+  if (h >= 6 && h < 14) return 'Day Shift';
+  if (h >= 14 && h < 22) return 'Mid Shift';
+  return 'Night Shift';
+}
+
+function findActiveShiftRecord(emp){
+  if (!emp) return null;
+  const eno = normEmpNo(emp.empNo);
+  const nk = spKey(emp.name);
+  const nowMs = Date.now();
+  const maxAgeMs = 18 * 3600 * 1000;
+  return records
+    .filter(r => {
+      if (!r || r.timeOut) return false;
+      const inMs = new Date(tIn(r)).getTime();
+      if (!Number.isFinite(inMs) || (nowMs - inMs) > maxAgeMs) return false;
+      if (eno && r.empNo && normEmpNo(r.empNo) === eno) return true;
+      if (nk && spKey(r.person) === nk) return true;
+      return false;
+    })
+    .sort((a, b) => new Date(tIn(b)) - new Date(tIn(a)))[0] || null;
+}
+
+function latestPunchTs(r){
+  if (!r) return 0;
+  let max = new Date(tIn(r)).getTime() || 0;
+  (r.breaks || []).forEach(b => {
+    const bo = b && b.out ? new Date(b.out).getTime() : 0;
+    const bi = b && b.in ? new Date(b.in).getTime() : 0;
+    if (bo > max) max = bo;
+    if (bi > max) max = bi;
+  });
+  if (r.timeOut) {
+    const to = new Date(r.timeOut).getTime() || 0;
+    if (to > max) max = to;
+  }
+  return max;
+}
+
+function playBioTone(kind){
+  if (!bioSoundOn) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!window._bioAudioCtx) window._bioAudioCtx = new Ctx();
+    const ctx = window._bioAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const patterns = {
+      in: [[660, 0.09], [880, 0.13]],
+      breakOut: [[520, 0.11], [440, 0.12]],
+      breakIn: [[520, 0.09], [740, 0.13]],
+      out: [[784, 0.09], [523, 0.14]],
+      warn: [[360, 0.10], [360, 0.10]],
+      err: [[220, 0.28]]
+    };
+    const seq = patterns[kind] || [[600, 0.10]];
+    let t = ctx.currentTime;
+    seq.forEach(([freq, dur]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = kind === 'err' ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.14, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.01);
+      t += dur + 0.04;
+    });
+  } catch(e) {}
+}
+
+window.setBioMode = function(mode){
+  bioMode = ['auto', 'in', 'breakOut', 'breakIn', 'out'].includes(mode) ? mode : 'auto';
+  document.querySelectorAll('#bioModeBar .bio-mode').forEach(b => b.classList.toggle('active', b.dataset.bmode === bioMode));
+  if ($('bioScanInput')) $('bioScanInput').focus();
+};
+
+window.toggleBioSound = function(){
+  bioSoundOn = !bioSoundOn;
+  localStorage.setItem('gmpBioSound', bioSoundOn ? '1' : '0');
+  if ($('bioSoundBtn')) $('bioSoundBtn').textContent = bioSoundOn ? '🔊 Sound ON' : '🔇 Sound OFF';
+  if (bioSoundOn) playBioTone('in');
+};
+
+window.setBioCooldown = function(val){
+  bioCooldownMin = Math.max(0, Number(val) || 0);
+  localStorage.setItem('gmpBioCooldownMin', String(bioCooldownMin));
+};
+
+function renderBioCard(cls, heading, bodyHtml){
+  const el = $('bioResultCard');
+  if (!el) return;
+  el.className = 'bio-card ' + (cls || '');
+  el.innerHTML = '<div class="bio-action-lbl">' + heading + '</div>' + bodyHtml;
+}
+
+window.prefillBioEnroll = function(code){
+  if ($('bioEnrollDetails')) $('bioEnrollDetails').open = true;
+  if ($('bioEnrollCode')) $('bioEnrollCode').value = code || '';
+  if ($('bioEnrollEmp')) $('bioEnrollEmp').focus();
+};
+
+function resolveEmpAgency(emp){
+  if (!emp || !emp.agency) return 'Direct';
+  return emp.agency === 'Others' ? ('Others (' + (emp.other || 'Unspecified') + ')') : emp.agency;
+}
+function resolveEmpArea(emp){
+  if (!emp || !emp.area) return 'Others (Unassigned)';
+  return emp.area === 'Others' ? ('Others (' + (emp.areaOther || 'Unspecified') + ')') : emp.area;
+}
+
+function logBioTapEvent(ev){
+  bioTapHistory.unshift(ev);
+  saveBioTapHistory();
+}
+
+window.processBiometricTap = function(rawInput, explicitMode, sourceLabel){
+  const srcName = sourceLabel || 'USB Scanner / Keypad';
+  const parsed = parseBioPayload(rawInput);
+  const code = parsed.code;
+  const effMode = parsed.deviceMode || explicitMode || bioMode || 'auto';
+  if (!code) return { ok: false, reason: 'empty' };
+
+  let emp = findEmployeeByBiometricOrNo(code);
+  if (!emp) {
+    playBioTone('warn');
+    renderBioCard(
+      'warn',
+      '⚠️ HINDI KILALANG ID: ' + esc(code),
+      '<p style="margin:6px 0 10px">Walang match sa Employee Masterlist para sa scanned ID / Employee No. na ito.</p>' +
+      '<button type="button" class="small" onclick="prefillBioEnroll(' + JSON.stringify(code).replace(/"/g, '&quot;') + ')">🔗 I-link ang ID na ito sa Employee</button>'
+    );
+    return { ok: false, reason: 'unknown', code };
+  }
+
+  return executeBiometricTapForEmployee(emp, code, effMode, srcName);
+};
+
+function executeBiometricTapForEmployee(emp, code, effMode, srcName){
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const active = findActiveShiftRecord(emp);
+  const bioDisplay = emp.bioId || code || '—';
+  const metaHtml = '<div class="bio-meta">' +
+    '<span><b>Employee:</b> ' + esc(emp.name) + '</span>' +
+    '<span><b>Emp No.:</b> ' + esc(emp.empNo || '—') + '</span>' +
+    '<span><b>Bio / Card ID:</b> ' + esc(bioDisplay) + '</span>' +
+    '<span><b>Agency:</b> ' + esc(resolveEmpAgency(emp)) + '</span>' +
+    '<span><b>Area:</b> ' + esc(resolveEmpArea(emp)) + '</span>' +
+    '<span><b>Shift:</b> ' + esc(emp.shift || inferShiftByClock(now)) + '</span>' +
+    '<span><b>Time:</b> ' + esc(timeStr) + '</span>' +
+  '</div>';
+
+  if (active && active.status === 'Not Permitted') {
+    playBioTone('err');
+    renderBioCard('err', '🚫 NOT PERMITTED — ' + esc(emp.name), metaHtml + '<p style="margin:8px 0 0;font-weight:700;color:#9f1239">Na-markahan bilang Not Permitted sa Reviewer Verification. Makipag-ugnayan sa Line Inspector / QA.</p>');
+    return { ok: false, reason: 'not_permitted' };
+  }
+
+  // Determine action
+  let action = effMode;
+  if (action === 'auto') {
+    if (active && bioCooldownMin > 0) {
+      const lastMs = latestPunchTs(active);
+      const diffMs = now.getTime() - lastMs;
+      if (lastMs > 0 && diffMs >= 0 && diffMs < bioCooldownMin * 60000) {
+        playBioTone('warn');
+        const remain = Math.max(1, Math.ceil((bioCooldownMin * 60000 - diffMs) / 60000));
+        renderBioCard('warn', '⏳ DUPLICATE TAP IGNORED', metaHtml + '<p style="margin:8px 0 0;font-weight:600;color:#92400e">Kaka-tap lang kanina (Anti-Double-Tap Cooldown: ' + bioCooldownMin + ' min). Maghintay ng ~' + remain + ' min o pumili ng manual mode (F1–F4).</p>');
+        return { ok: false, reason: 'cooldown' };
+      }
+    }
+    if (!active) action = 'in';
+    else if (openBrk(active)) action = 'breakIn';
+    else if ((active.breaks || []).length === 0) action = 'breakOut';
+    else action = 'out';
+  }
+
+  // Execute action
+  let verStatus = active ? active.status : 'Pending Verification';
+  let extraNote = '';
+
+  if (action === 'in') {
+    if (active) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ MAY ACTIVE TIME IN NA', metaHtml + '<p style="margin:8px 0 0">Naka-Time In na si <b>' + esc(emp.name) + '</b> kaninang ' + esc(fmtS(tIn(active))) + '. Gamitin ang Auto mode o piliin ang Break Out / Time Out.</p>');
+      return { ok: false, reason: 'already_in' };
+    }
+    const gmpChecks = checks.map(label => ({ label, ok: true }));
+    const rec = {
+      id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 5),
+      timestamp: nowIso,
+      empNo: emp.empNo || '',
+      person: emp.name,
+      timeIn: nowIso,
+      timeOut: '',
+      agency: resolveEmpAgency(emp),
+      area: resolveEmpArea(emp),
+      shift: emp.shift || inferShiftByClock(now),
+      dress: emp.dress || 'Production Uniform',
+      checks: gmpChecks,
+      gmpRemarks: 'Auto-logged via ' + srcName + (bioDisplay !== '—' ? ' (ID: ' + bioDisplay + ')' : ''),
+      looseItems: '',
+      looseItemList: [],
+      declaration: DECL,
+      status: 'Pending Verification',
+      remarks: '',
+      autoHold: false,
+      bioSource: srcName,
+      bioId: emp.bioId || code || ''
+    };
+    records.unshift(rec);
+    bioLastUndo = { type: 'in', recordId: rec.id, name: emp.name, action: 'TIME IN' };
+    verStatus = rec.status;
+    extraNote = '<div style="margin-top:8px;font-weight:700;color:#124d35">⏳ Naipadala sa Reviewer Verification — 1-click Allow Enter na lang ng Line Inspector.</div>';
+    playBioTone('in');
+    renderBioCard('in', '🟢 TIME IN — ' + esc(emp.name), metaHtml + extraNote);
+    logBioTapEvent({ ts: nowIso, action: 'Time In', empNo: emp.empNo || '', bioId: bioDisplay, person: emp.name, area: rec.area, shift: rec.shift, status: verStatus, source: srcName });
+  } else if (action === 'breakOut') {
+    if (!active) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ WALANG ACTIVE TIME IN', metaHtml + '<p style="margin:8px 0 0">Mag-Time In muna bago mag-Break Out.</p>');
+      return { ok: false, reason: 'no_active' };
+    }
+    if (openBrk(active)) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ NAKA-BREAK NA', metaHtml + '<p style="margin:8px 0 0">Naka-Break Out na si <b>' + esc(emp.name) + '</b> mula ' + esc(fmtS(openBrk(active).out)) + '.</p>');
+      return { ok: false, reason: 'already_on_break' };
+    }
+    active.breaks = active.breaks || [];
+    active.breaks.push({ out: nowIso, in: '', outItems: looseText(active), source: srcName });
+    bioLastUndo = { type: 'breakOut', recordId: active.id, breakIdx: active.breaks.length - 1, name: emp.name, action: 'BREAK OUT' };
+    extraNote = active.status === 'Pending Verification' ? '<div style="margin-top:8px;color:#92400e;font-weight:700">⚠️ Paalala: Pending Verification pa ang entry — ipa-verify sa Line Inspector.</div>' : '';
+    playBioTone('breakOut');
+    renderBioCard('breakOut', '☕ BREAK OUT — ' + esc(emp.name), metaHtml + extraNote);
+    logBioTapEvent({ ts: nowIso, action: 'Break Out', empNo: active.empNo || emp.empNo || '', bioId: bioDisplay, person: active.person, area: active.area, shift: active.shift, status: active.status, source: srcName });
+  } else if (action === 'breakIn') {
+    if (!active) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ WALANG ACTIVE TIME IN', metaHtml + '<p style="margin:8px 0 0">Mag-Time In muna bago mag-Break In.</p>');
+      return { ok: false, reason: 'no_active' };
+    }
+    const b = openBrk(active);
+    if (!b) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ WALANG OPEN BREAK OUT', metaHtml + '<p style="margin:8px 0 0">Hindi naka-Break Out si <b>' + esc(emp.name) + '</b> sa ngayon.</p>');
+      return { ok: false, reason: 'no_open_break' };
+    }
+    const bIdx = active.breaks.indexOf(b);
+    b.in = nowIso;
+    b.inItems = b.outItems !== undefined ? b.outItems : looseText(active);
+    b.inSource = srcName;
+    const bDur = dur(new Date(b.in) - new Date(b.out));
+    bioLastUndo = { type: 'breakIn', recordId: active.id, breakIdx: bIdx, name: emp.name, action: 'BREAK IN' };
+    playBioTone('breakIn');
+    renderBioCard('breakIn', '🔙 BREAK IN — ' + esc(emp.name), metaHtml + '<div style="margin-top:8px;font-weight:700;color:#0f766e">Break duration: ' + esc(bDur) + '</div>');
+    logBioTapEvent({ ts: nowIso, action: 'Break In (' + bDur + ')', empNo: active.empNo || emp.empNo || '', bioId: bioDisplay, person: active.person, area: active.area, shift: active.shift, status: active.status, source: srcName });
+  } else if (action === 'out') {
+    if (!active) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ WALANG ACTIVE TIME IN', metaHtml + '<p style="margin:8px 0 0">Walang active shift record para i-Time Out.</p>');
+      return { ok: false, reason: 'no_active' };
+    }
+    const ob = openBrk(active);
+    if (ob) {
+      ob.in = nowIso;
+      ob.inItems = ob.outItems !== undefined ? ob.outItems : looseText(active);
+      ob.autoClosedOnOut = true;
+    }
+    active.timeOut = nowIso;
+    active.timeOutItems = looseText(active);
+    active.timeOutSource = srcName;
+    const w = workMs(active);
+    bioLastUndo = { type: 'out', recordId: active.id, name: emp.name, action: 'TIME OUT', closedBreakIdx: ob ? active.breaks.indexOf(ob) : -1 };
+    extraNote = w !== null ? '<div style="margin-top:8px;font-weight:700;color:#1d4ed8">Hours Worked: ' + esc(dur(w)) + ' • Break Time: ' + esc(dur(breakMs(active))) + '</div>' : '';
+    playBioTone('out');
+    renderBioCard('out', '🚪 TIME OUT — ' + esc(emp.name), metaHtml + extraNote);
+    logBioTapEvent({ ts: nowIso, action: 'Time Out', empNo: active.empNo || emp.empNo || '', bioId: bioDisplay, person: active.person, area: active.area, shift: active.shift, status: active.status, source: srcName });
+  }
+
+  save();
+  if ($('btnBioUndo')) $('btnBioUndo').disabled = !bioLastUndo;
+  renderBiometrics();
+  return { ok: true, action, person: emp.name };
+}
+
+window.submitBioInput = function(){
+  const inp = $('bioScanInput');
+  if (!inp) return;
+  const val = inp.value.trim();
+  inp.value = '';
+  if (val) processBiometricTap(val, '', 'USB Scanner / Keypad');
+  inp.focus();
+};
+
+window.undoLastBioTap = function(){
+  if (!bioLastUndo) return;
+  const u = bioLastUndo;
+  if (!confirm('I-undo ang huling tap: ' + u.action + ' para kay ' + u.name + '?')) return;
+  const r = records.find(x => x.id === u.recordId);
+  if (u.type === 'in') {
+    const idx = records.findIndex(x => x.id === u.recordId);
+    if (idx >= 0) records.splice(idx, 1);
+  } else if (u.type === 'breakOut' && r && Array.isArray(r.breaks)) {
+    r.breaks.splice(u.breakIdx, 1);
+  } else if (u.type === 'breakIn' && r && r.breaks && r.breaks[u.breakIdx]) {
+    r.breaks[u.breakIdx].in = '';
+    delete r.breaks[u.breakIdx].inItems;
+    delete r.breaks[u.breakIdx].inSource;
+  } else if (u.type === 'out' && r) {
+    r.timeOut = '';
+    delete r.timeOutItems;
+    delete r.timeOutSource;
+    if (u.closedBreakIdx >= 0 && r.breaks && r.breaks[u.closedBreakIdx] && r.breaks[u.closedBreakIdx].autoClosedOnOut) {
+      r.breaks[u.closedBreakIdx].in = '';
+      delete r.breaks[u.closedBreakIdx].autoClosedOnOut;
+    }
+  }
+  bioTapHistory.shift();
+  saveBioTapHistory();
+  bioLastUndo = null;
+  if ($('btnBioUndo')) $('btnBioUndo').disabled = true;
+  save();
+  renderBioCard('', '↩ Undone: ' + esc(u.action) + ' — ' + esc(u.name), '<p class="muted" style="margin:6px 0 0">Naibalik na sa dating status. Ready para sa susunod na tap.</p>');
+  renderBiometrics();
+  if ($('bioScanInput')) $('bioScanInput').focus();
+};
+
+function showBioEnrollMsg(text, isErr){
+  const el = $('bioEnrollMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.style.background = isErr ? '#fff1f2' : '#e9f6ee';
+  el.style.borderColor = isErr ? '#e11d48' : '#2e8b57';
+  el.style.color = isErr ? '#9f1239' : '#17633d';
+  el.classList.remove('hidden');
+}
+
+window.saveBioEnroll = function(){
+  const empName = $('bioEnrollEmp') ? $('bioEnrollEmp').value.trim() : '';
+  const code = $('bioEnrollCode') ? $('bioEnrollCode').value.trim() : '';
+  if (!empName) { showBioEnrollMsg('Pumili muna ng employee mula sa Masterlist.', true); return; }
+  if (!code) { showBioEnrollMsg('I-tap ang RFID card o i-type ang Biometric ID.', true); return; }
+  const emp = SP.find(p => spKey(p.name) === spKey(empName)) || findEmployeeByNo(empName);
+  if (!emp) { showBioEnrollMsg('Walang match sa Employee Masterlist. Mag-upload muna ng CSV o mag-submit sa Register tab.', true); return; }
+  const clash = SP.find(p => p !== emp && normBioId(p.bioId) && normBioId(p.bioId) === normBioId(code));
+  if (clash) { showBioEnrollMsg('Ginagamit na ang ID na "' + code + '" ni ' + clash.name + '!', true); return; }
+  emp.bioId = code;
+  spSave(true);
+  spRender();
+  showBioEnrollMsg('✔ Na-link na ang ID "' + code + '" kay ' + emp.name + ' at na-sync sa Cloud!', false);
+  if ($('bioEnrollCode')) $('bioEnrollCode').value = '';
+  if ($('bioScanInput')) $('bioScanInput').focus();
+};
+
+// Optional WebAuthn (Windows Hello USB Fingerprint Reader)
+function bufToB64Url(buf){
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64UrlToBuf(str){
+  const pad = '='.repeat((4 - (str.length % 4)) % 4);
+  const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+window.enrollWinHelloFingerprint = async function(){
+  if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) {
+    showBioEnrollMsg('Kailangan ng HTTPS o localhost browser na may Windows Hello support para sa fingerprint enrollment.', true);
+    return;
+  }
+  const empName = $('bioEnrollEmp') ? $('bioEnrollEmp').value.trim() : '';
+  const emp = SP.find(p => spKey(p.name) === spKey(empName)) || findEmployeeByNo(empName);
+  if (!emp) { showBioEnrollMsg('Pumili muna ng employee mula sa Masterlist.', true); return; }
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const userId = new TextEncoder().encode((emp.empNo || emp.name).slice(0, 60));
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: 'May Harvest GMP Monitoring' },
+        user: { id: userId, name: emp.empNo || emp.name, displayName: emp.name },
+        pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        timeout: 60000
+      }
+    });
+    if (!cred || !cred.rawId) throw new Error('Cancelled');
+    emp.webauthnCredId = bufToB64Url(cred.rawId);
+    spSave(true);
+    spRender();
+    showBioEnrollMsg('✔ Na-enroll na ang Windows Hello Fingerprint para kay ' + emp.name + '!', false);
+  } catch(err) {
+    showBioEnrollMsg('Hindi natapos ang Windows Hello enrollment: ' + (err && err.message ? err.message : 'Cancelled'), true);
+  }
+};
+
+window.scanWinHelloFingerprint = async function(){
+  if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) {
+    renderBioCard('warn', '⚠️ Windows Hello Unavailable', '<p style="margin:6px 0 0">Gumamit ng HTTPS / localhost Chrome o Edge na may Windows Hello USB fingerprint reader, o i-tap direkta ang USB card/fingerprint scanner sa box sa itaas.</p>');
+    return;
+  }
+  const enrolled = SP.filter(p => p.webauthnCredId);
+  if (!enrolled.length) {
+    renderBioCard('warn', '⚠️ Walang Enrolled Fingerprint', '<p style="margin:6px 0 0">Buksan ang <b>Enroll / Link Biometric ID</b> sa ibaba para mag-enroll ng Windows Hello fingerprint ng empleyado.</p>');
+    return;
+  }
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const allowCredentials = enrolled.map(p => ({ id: b64UrlToBuf(p.webauthnCredId), type: 'public-key' }));
+    const assertion = await navigator.credentials.get({
+      publicKey: { challenge, allowCredentials, userVerification: 'required', timeout: 60000 }
+    });
+    const matchedId = assertion && assertion.rawId ? bufToB64Url(assertion.rawId) : '';
+    const emp = enrolled.find(p => p.webauthnCredId === matchedId);
+    if (!emp) {
+      playBioTone('warn');
+      renderBioCard('warn', '⚠️ Fingerprint Not Linked', '<p style="margin:6px 0 0">Walang matching employee para sa fingerprint na ito.</p>');
+      return;
+    }
+    executeBiometricTapForEmployee(emp, emp.bioId || emp.empNo || 'WIN-HELLO', bioMode, 'Windows Hello USB');
+  } catch(err) {
+    renderBioCard('warn', '⚠️ Windows Hello Cancelled', '<p style="margin:6px 0 0">' + esc(err && err.message ? err.message : 'Walang fingerprint na na-scan.') + '</p>');
+  }
+};
+
+// Optional local bridge SSE (biometric-bridge.js on 127.0.0.1:4371)
+window.toggleBioBridge = function(){
+  const btn = $('bioBridgeBtn');
+  if (bioBridgeSource) {
+    try { bioBridgeSource.close(); } catch(e) {}
+    bioBridgeSource = null;
+    if (btn) btn.textContent = '⚪ Bridge Off';
+    return;
+  }
+  if (!window.EventSource) { alert('Hindi suportado ng browser ang EventSource.'); return; }
+  try {
+    const es = new EventSource('http://127.0.0.1:4371/events');
+    bioBridgeSource = es;
+    if (btn) btn.textContent = '🟡 Connecting...';
+    es.onopen = () => { if (btn) btn.textContent = '🟢 Bridge Connected'; };
+    es.onmessage = (evt) => {
+      try {
+        const d = JSON.parse(evt.data || '{}');
+        if (d && (d.bioId || d.empNo)) {
+          processBiometricTap(d.bioId || d.empNo, d.mode || '', d.source || 'USB Bridge');
+        }
+      } catch(e) {}
+    };
+    es.onerror = () => {
+      if (btn) btn.textContent = '🔴 Bridge Offline';
+    };
+  } catch(e) {
+    bioBridgeSource = null;
+    if (btn) btn.textContent = '🔴 Bridge Offline';
+  }
+};
+
+function renderBiometrics(){
+  if ($('bioSoundBtn')) $('bioSoundBtn').textContent = bioSoundOn ? '🔊 Sound ON' : '🔇 Sound OFF';
+  if ($('bioCooldown')) $('bioCooldown').value = String(bioCooldownMin);
+  if ($('btnBioUndo')) $('btnBioUndo').disabled = !bioLastUndo;
+
+  const today = ymd(new Date());
+  const todayRecs = records.filter(r => dayKey(r) === today || ymd(new Date(tIn(r))) === today);
+  const insideNow = records.filter(r => !r.timeOut && r.status !== 'Not Permitted' && !openBrk(r) && (Date.now() - new Date(tIn(r)).getTime()) < 18 * 3600 * 1000).length;
+  const onBreakNow = records.filter(r => !r.timeOut && r.status !== 'Not Permitted' && openBrk(r) && (Date.now() - new Date(tIn(r)).getTime()) < 18 * 3600 * 1000).length;
+  const outToday = todayRecs.filter(r => r.timeOut).length;
+  const pendingVer = records.filter(r => r.status === 'Pending Verification').length;
+
+  if ($('bioTiles')) {
+    $('bioTiles').innerHTML =
+      '<div class="tile" style="border-left:4px solid #176b45"><b>' + insideNow + '</b><span>Inside Now</span></div>' +
+      '<div class="tile" style="border-left:4px solid #b9770e"><b>' + onBreakNow + '</b><span>On Break</span></div>' +
+      '<div class="tile" style="border-left:4px solid #1d4ed8"><b>' + outToday + '</b><span>Timed Out Today</span></div>' +
+      '<div class="tile" style="border-left:4px solid #d97706"><b>' + pendingVer + '</b><span>Pending Verification</span></div>';
+  }
+
+  const todayTaps = bioTapHistory.filter(t => t && t.ts && ymd(new Date(t.ts)) === today);
+  if ($('bioTapLog')) {
+    $('bioTapLog').innerHTML = todayTaps.length
+      ? '<div style="overflow:auto"><table><thead><tr><th>Time</th><th>Action</th><th>Emp No.</th><th>Bio / Card ID</th><th>Personnel</th><th>Area / Shift</th><th>Source</th><th>Status</th></tr></thead><tbody>' +
+        todayTaps.slice(0, 100).map(t =>
+          '<tr><td>' + esc(new Date(t.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '</td>' +
+          '<td><b>' + esc(t.action) + '</b></td>' +
+          '<td>' + esc(t.empNo || '—') + '</td>' +
+          '<td>' + esc(t.bioId || '—') + '</td>' +
+          '<td><b>' + esc(t.person) + '</b></td>' +
+          '<td>' + esc(t.area || '—') + '<br><span class="muted">' + esc(t.shift || '') + '</span></td>' +
+          '<td class="muted">' + esc(t.source || 'USB') + '</td>' +
+          '<td>' + (t.status === 'Pending Verification' ? '<span class="status pending">Pending</span> <button type="button" class="small no-print" onclick="showTab(\'verify\')" style="margin-left:4px">Verify</button>' : '<span class="status verified">' + esc(t.status) + '</span>') + '</td></tr>'
+        ).join('') + '</tbody></table></div>'
+      : '<p class="muted">Wala pang biometric taps ngayong araw. I-tap ang unang RFID card o fingerprint sa box sa itaas.</p>';
+  }
+}
+
+if ($('bioScanInput')) {
+  $('bioScanInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitBioInput();
+    }
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (currentTab !== 'biometrics') return;
+  if (e.key === 'F1') { e.preventDefault(); setBioMode('in'); }
+  else if (e.key === 'F2') { e.preventDefault(); setBioMode('breakOut'); }
+  else if (e.key === 'F3') { e.preventDefault(); setBioMode('breakIn'); }
+  else if (e.key === 'F4') { e.preventDefault(); setBioMode('out'); }
+  else if (e.key === 'Escape') { setBioMode('auto'); }
+});
 
 renderDocControlHeader();
 $('mhcLogo').src=LOGO;$('agency').onchange=()=>{$('agencyOtherWrap').classList.toggle('hidden',$('agency').value!=='Others')};$('area').onchange=()=>{$('areaOtherWrap').classList.toggle('hidden',$('area').value!=='Others')};renderRecords();

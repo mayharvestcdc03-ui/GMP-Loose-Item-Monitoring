@@ -67,9 +67,13 @@ function mergeData(existing, incoming) {
         merged.timeOutItems = cur.timeOutItems;
       }
 
-      // Keep longest break history
-      if ((cur.breaks || []).length > (r.breaks || []).length) {
-        merged.breaks = cur.breaks;
+      // Keep longest break history; if equal length, prefer the one with more completed Break In timestamps
+      const curBreaks = Array.isArray(cur.breaks) ? cur.breaks : [];
+      const incBreaks = Array.isArray(r.breaks) ? r.breaks : [];
+      const curDone = curBreaks.filter(b => b && b.in).length;
+      const incDone = incBreaks.filter(b => b && b.in).length;
+      if (curBreaks.length > incBreaks.length || (curBreaks.length === incBreaks.length && curDone > incDone)) {
+        merged.breaks = curBreaks;
       }
 
       recordMap.set(r.id, merged);
@@ -84,12 +88,42 @@ function mergeData(existing, incoming) {
   const mergedWeeks = { ...(existing.weeks || {}), ...(incoming.weeks || {}) };
   const mergedNoted = { ...(existing.notedWeeks || {}), ...(incoming.notedWeeks || {}) };
 
-  // Merge saved personnel
-  const spMap = new Map();
-  for (const p of [...(existing.sp || []), ...(incoming.sp || [])]) {
-    if (p && p.name) spMap.set(p.name.trim().toLowerCase(), p);
+  // Merge saved personnel (preserve bioId and webauthnCredId; honor spUpdatedAt when provided)
+  const exSpTs = Number(existing.spUpdatedAt) || 0;
+  const inSpTs = Number(incoming.spUpdatedAt) || 0;
+  let mergedSp = [];
+  let mergedSpTs = Math.max(exSpTs, inSpTs);
+  if (inSpTs > exSpTs && Array.isArray(incoming.sp)) {
+    mergedSp = incoming.sp.filter(p => p && (p.name || p.empNo || p.bioId));
+  } else if (exSpTs > inSpTs && Array.isArray(existing.sp)) {
+    mergedSp = existing.sp.filter(p => p && (p.name || p.empNo || p.bioId));
+  } else {
+    const spMap = new Map();
+    const spKeyFn = p => {
+      const eno = p && p.empNo ? String(p.empNo).trim().toUpperCase().replace(/\s+/g, '') : '';
+      return eno ? 'no:' + eno : 'nm:' + String(p.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    };
+    for (const p of [...(existing.sp || []), ...(incoming.sp || [])]) {
+      if (!p || (!p.name && !p.empNo && !p.bioId)) continue;
+      const k = spKeyFn(p);
+      const prev = spMap.get(k);
+      spMap.set(k, prev ? {
+        ...prev,
+        ...p,
+        empNo: p.empNo || prev.empNo || '',
+        name: p.name || prev.name || '',
+        bioId: p.bioId || prev.bioId || '',
+        webauthnCredId: p.webauthnCredId || prev.webauthnCredId || '',
+        agency: p.agency || prev.agency || '',
+        other: p.agency ? (p.other || '') : (prev.other || ''),
+        area: p.area || prev.area || '',
+        areaOther: p.area ? (p.areaOther || '') : (prev.areaOther || ''),
+        shift: p.shift || prev.shift || '',
+        dress: p.dress || prev.dress || ''
+      } : p);
+    }
+    mergedSp = Array.from(spMap.values());
   }
-  const mergedSp = Array.from(spMap.values());
 
   const exDc = existing.docControl || null;
   const inDc = incoming.docControl || null;
@@ -122,6 +156,7 @@ function mergeData(existing, incoming) {
     weeks: mergedWeeks,
     notedWeeks: mergedNoted,
     sp: mergedSp,
+    spUpdatedAt: mergedSpTs,
     sigs: mergedSigs,
     sigsUpdatedAt: mergedSigsTs,
     docControl: mergedDocControl,
