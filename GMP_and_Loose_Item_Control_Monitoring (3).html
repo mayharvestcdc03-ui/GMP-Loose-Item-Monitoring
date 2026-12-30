@@ -53,6 +53,12 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:9px;borde
 .tile span{font-size:11px;color:#40554a;font-weight:700}
 .looserow{border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:10px;background:#fbfdfb}.looserow .actions{margin-top:10px}
 label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
+.gmp-item{justify-content:space-between;gap:8px;padding:7px 9px}
+.gmp-item.is-na{background:#f1f5f9;border-color:#cbd5e1}
+.gmp-item.is-na .gmp-lbl span{color:#64748b}
+.gmp-lbl{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;margin:0;min-width:0}
+.na-btn{flex:none;padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:11px;font-weight:800;cursor:pointer;letter-spacing:.3px}
+.na-btn.active{background:#475569;color:#fff;border-color:#475569}
 @media print{tr,img{page-break-inside:avoid}}
 @page{size:landscape;margin:10mm}
 .bio-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
@@ -207,8 +213,11 @@ label.check{cursor:pointer}.check input{width:18px;height:18px;flex:none}
 <div class="panel" id="gmpChecklistPanel">
 <h2>2. GMP Personnel Entry Checklist</h2>
 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
-<p class="muted" style="margin:0">Tick every item that is satisfied. Leave an item unticked if it is not met; the reviewer will see it flagged.</p>
-<label class="check no-print" style="margin:0;padding:6px 12px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:8px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="gmpCheckAll"><span><b>Check All</b> <span class="muted" id="gmpCheckCount" style="font-weight:400">(0 / 13)</span></span></label>
+<p class="muted" style="margin:0">Tick every item that is satisfied, or tap <b>N/A</b> if not applicable. Leave an item unticked if it is not met; the reviewer will see it flagged.</p>
+<div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+<button type="button" class="small secondary" id="btnGmpUncheckedNa" onclick="markUncheckedAsNa()" title="Gawing N/A ang lahat ng hindi naka-check">Unchecked → N/A</button>
+<label class="check" style="margin:0;padding:6px 12px;background:#f7fbf8;border:1px solid #cfe3d5;border-radius:8px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="gmpCheckAll"><span><b>Check All</b> <span class="muted" id="gmpCheckCount" style="font-weight:400">(0 / 13)</span></span></label>
+</div>
 </div>
 <div class="checkgrid" id="gmpChecks"></div>
 <div class="field" style="margin-top:12px"><label>GMP Inspection Remarks / Corrective Action</label><textarea id="gmpRemarks" placeholder="Record any deficiency and action taken before entry."></textarea></div>
@@ -1007,28 +1016,65 @@ window.deleteDocRevision=function(id){
   renderDocControl();
   prefillDocForm();
 };
-records.forEach(r=>{if(r.status==='Verified - Entry Authorized')r.status='Allow Enter';else if(r.status==='Rejected - Entry Not Authorized')r.status='Not Permitted';else if(r.status==='Returned for Correction')r.status='Pending Verification';if(!r.agency)r.agency=r.dept||'—';if(r.agency==='Top Jinzi')r.agency='Top Jinzai';r.checks.forEach(c=>{if(c.ok===undefined)c.ok=c.checked&&c.result!=='Fail'})});
-$('gmpChecks').innerHTML=checks.map((c,i)=>`<label class="check"><input type="checkbox" id="g${i}"><span>${c}</span></label>`).join('');
+records.forEach(r=>{if(r.status==='Verified - Entry Authorized')r.status='Allow Enter';else if(r.status==='Rejected - Entry Not Authorized')r.status='Not Permitted';else if(r.status==='Returned for Correction')r.status='Pending Verification';if(!r.agency)r.agency=r.dept||'—';if(r.agency==='Top Jinzi')r.agency='Top Jinzai';r.checks.forEach(c=>{if(c.ok===undefined)c.ok=c.checked&&c.result!=='Fail';if(c.na===undefined)c.na=false;})});
+$('gmpChecks').innerHTML=checks.map((c,i)=>`<div class="check gmp-item" id="gRow${i}"><label class="gmp-lbl"><input type="checkbox" id="g${i}"><span>${c}</span></label><button type="button" class="na-btn no-print" id="gna${i}" data-na="0" onclick="toggleGmpNa(${i})" title="Markahan bilang Not Applicable (N/A)">N/A</button></div>`).join('');
+window.setGmpNa=function(i,isNa){
+  const btn=$('gna'+i);
+  const row=$('gRow'+i);
+  const chk=$('g'+i);
+  const on=!!isNa;
+  if(btn){
+    btn.dataset.na=on?'1':'0';
+    btn.classList.toggle('active',on);
+  }
+  if(row)row.classList.toggle('is-na',on);
+  if(on&&chk)chk.checked=false;
+};
+window.toggleGmpNa=function(i){
+  const btn=$('gna'+i);
+  const cur=btn&&btn.dataset.na==='1';
+  setGmpNa(i,!cur);
+  syncGmpCheckAll();
+};
+window.markUncheckedAsNa=function(){
+  checks.forEach((_,i)=>{
+    if($('g'+i)&&!$('g'+i).checked)setGmpNa(i,true);
+  });
+  syncGmpCheckAll();
+};
 function syncGmpCheckAll(){
   const total=checks.length;
-  let count=0;
-  for(let i=0;i<total;i++){if($('g'+i)&&$('g'+i).checked)count++;}
+  let checkedCount=0;
+  let naCount=0;
+  for(let i=0;i<total;i++){
+    if($('gna'+i)&&$('gna'+i).dataset.na==='1')naCount++;
+    else if($('g'+i)&&$('g'+i).checked)checkedCount++;
+  }
   const allEl=$('gmpCheckAll');
   if(allEl){
-    allEl.checked=total>0&&count===total;
-    allEl.indeterminate=count>0&&count<total;
+    allEl.checked=total>0&&checkedCount===total;
+    allEl.indeterminate=(checkedCount+naCount)>0&&checkedCount<total;
   }
   const cntEl=$('gmpCheckCount');
-  if(cntEl)cntEl.textContent=`(${count} / ${total})`;
+  if(cntEl)cntEl.textContent=naCount?`(${checkedCount} ✔, ${naCount} N/A / ${total})`:`(${checkedCount} / ${total})`;
 }
 if($('gmpCheckAll')){
   $('gmpCheckAll').addEventListener('change',function(){
     const on=!!this.checked;
-    checks.forEach((_,i)=>{if($('g'+i))$('g'+i).checked=on;});
+    checks.forEach((_,i)=>{
+      if($('g'+i))$('g'+i).checked=on;
+      setGmpNa(i,false);
+    });
     syncGmpCheckAll();
   });
 }
-$('gmpChecks').addEventListener('change',syncGmpCheckAll);
+$('gmpChecks').addEventListener('change',e=>{
+  if(e&&e.target&&e.target.id&&/^g\d+$/.test(e.target.id)&&e.target.checked){
+    const idx=Number(e.target.id.slice(1));
+    setGmpNa(idx,false);
+  }
+  syncGmpCheckAll();
+});
 syncGmpCheckAll();
 // Supabase Cloud Sync Configuration
 const SUPABASE_URL = 'https://yaelgjkwjsjjohlvcofc.supabase.co';
@@ -1370,8 +1416,8 @@ if($('agency').value==='Others'&&!$('agencyOther').value.trim()){alert('Please s
 if($('area').value==='Others'&&!$('areaOther').value.trim()){alert('Please specify the area.');$('areaOther').focus();return}
 let lc=collectLoose();if(lc.error){alert(lc.error);lc.el.focus();return}
 if(!$('declaration').checked){alert('Tick the declaration before submitting.');return}
-let gmp=checks.map((label,i)=>({label,ok:$('g'+i).checked})),miss=gmp.filter(x=>!x.ok).length;
-if(miss&&!confirm(miss+' GMP checklist item(s) are not ticked. Submit anyway?'))return;
+let gmp=checks.map((label,i)=>{const na=Boolean($('gna'+i)&&$('gna'+i).dataset.na==='1');const ok=!na&&Boolean($('g'+i)&&$('g'+i).checked);return{label,ok,na};}),miss=gmp.filter(x=>!x.ok&&!x.na).length;
+if(miss&&!confirm(miss+' GMP checklist item(s) are not ticked (and not marked N/A). Submit anyway?'))return;
 const faceCtx=window._pendingFaceReg;
 let rec={id:Date.now().toString(),timestamp:new Date().toISOString(),empNo:($('empNo')?$('empNo').value.trim():''),person:$('person').value.trim(),timeIn:new Date().toISOString(),timeOut:'',agency:$('agency').value==='Others'?'Others ('+$('agencyOther').value.trim()+')':$('agency').value,area:$('area').value==='Others'?'Others ('+$('areaOther').value.trim()+')':$('area').value,shift:$('shift').value,dress:$('dress').value,checks:gmp,gmpRemarks:$('gmpRemarks').value,looseItems:looseBrief(lc.items),looseItemList:lc.items,declaration:DECL,status:'Pending Verification',remarks:'',autoHold:miss>0};
 if(faceCtx){
@@ -1411,7 +1457,7 @@ if(faceCtx){
   window.regT=setTimeout(()=>m.classList.add('hidden'),8000);
 }
 };
-function resetForm(){window._pendingFaceReg=null;if(typeof stopRegFaceScan==='function')stopRegFaceScan(true);if($('regFaceMatchedStrip')){$('regFaceMatchedStrip').classList.add('hidden');$('regFaceMatchedStrip').innerHTML='';}if($('sec1Panel'))$('sec1Panel').classList.remove('hidden');if($('faceRegBanner')){$('faceRegBanner').classList.add('hidden');$('faceRegBanner').innerHTML='';}$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>$('g'+i).checked=false);syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
+function resetForm(){window._pendingFaceReg=null;if(typeof stopRegFaceScan==='function')stopRegFaceScan(true);if($('regFaceMatchedStrip')){$('regFaceMatchedStrip').classList.add('hidden');$('regFaceMatchedStrip').innerHTML='';}if($('sec1Panel'))$('sec1Panel').classList.remove('hidden');if($('faceRegBanner')){$('faceRegBanner').classList.add('hidden');$('faceRegBanner').innerHTML='';}$('areaOther').value='';$('areaOtherWrap').classList.add('hidden');$('agencyOther').value='';$('agencyOtherWrap').classList.add('hidden');['empNo','person','gmpRemarks'].forEach(id=>{if($(id))$(id).value=''});['agency','area','shift','dress'].forEach(id=>$(id).selectedIndex=0);$('declaration').checked=false;$('rememberP').checked=true;if($('empNoHint'))$('empNoHint').textContent='';$('spHint').textContent='';checks.forEach((_,i)=>{if($('g'+i))$('g'+i).checked=false;if(typeof setGmpNa==='function')setGmpNa(i,false);});syncGmpCheckAll();$('looseList').innerHTML='';addLooseRow()}
 $('resetForm').onclick=resetForm;
 window.getVerifierName=function(){
   let vInput=$('globalVerifierName');
@@ -1535,16 +1581,18 @@ function refreshReview(){
 
   let p=records.filter(r=>r.status==='Pending Verification');
   $('pendingList').innerHTML=p.length?`<div style="overflow:auto"><table><thead><tr><th style="width:36px;text-align:center">#</th><th>Pangalan (Personnel)</th><th>Kumpanya / Agency</th><th>Area & Shift</th><th>Oras (Time In)</th><th>GMP Checklist</th><th>Loose Items</th><th style="text-align:center">Deklarasyon</th><th class="no-print" style="text-align:center">Aksyon (Decision)</th></tr></thead><tbody>${p.map((r,n)=>{
-    let miss=(r.checks||[]).filter(c=>!c.ok).length;
+    let miss=(r.checks||[]).filter(c=>!c.ok&&!c.na).length;
+    let naCnt=(r.checks||[]).filter(c=>c.na).length;
     let totalChecks=(r.checks||[]).length||13;
-    let passedCount=totalChecks-miss;
+    let applicableChecks=totalChecks-naCnt;
+    let passedCount=applicableChecks-miss;
     return `<tr>
       <td style="text-align:center">${n+1}</td>
       <td><b>${esc(r.person)}</b>${r.autoHold?'<br><span class="status rejected" style="font-size:10.5px">⚠️ May unchecked item</span>':''}</td>
       <td>${esc(r.agency)}</td>
       <td><b>${esc(r.area)}</b>${shf(r)}</td>
       <td>${fmt(tIn(r))}</td>
-      <td>${miss===0?`<span class="status verified">✔ ${passedCount}/${totalChecks} Passed</span>`:`<span class="status rejected">⚠️ ${miss} Unchecked</span>`}</td>
+      <td>${miss===0?`<span class="status verified">✔ ${passedCount}/${applicableChecks} Passed${naCnt?' • '+naCnt+' N/A':''}</span>`:`<span class="status rejected">⚠️ ${miss} Unchecked${naCnt?' • '+naCnt+' N/A':''}</span>`}</td>
       <td><span style="font-size:11.5px">${esc(looseBrief(r.looseItemList||[]))||'None'}</span></td>
       <td style="text-align:center">
         <button type="button" class="small secondary" onclick="viewDeclaration('${r.id}')" style="font-weight:600;padding:5px 10px">🔍 Tingnan ang Deklarasyon</button>
@@ -1622,7 +1670,7 @@ window.clearShiftSig=function(){
   $('shiftSigStatus').textContent='Pirma ay binura.';
 };
 
-const chkTable=r=>`<table><tr><th>Inspection Item</th><th>Result</th></tr>${r.checks.map(c=>`<tr><td>${esc(c.label)}</td><td style="font-weight:700;color:${c.ok?'#17633d':'#b42318'}">${c.ok?'✔ Checked':'✘ Not checked'}</td></tr>`).join('')}</table>`;
+const chkTable=r=>`<table><tr><th>Inspection Item</th><th>Result</th></tr>${r.checks.map(c=>`<tr><td>${esc(c.label)}</td><td style="font-weight:700;color:${c.na?'#64748b':(c.ok?'#17633d':'#b42318')}">${c.na?'N/A':(c.ok?'✔ Checked':'✘ Not checked')}</td></tr>`).join('')}</table>`;
 function summaryHtml(r){return `<p><b>${esc(r.person)}</b> • ${esc(r.agency)} • ${esc(r.area)}${shf(r)}<br><span class="muted">Registered: ${new Date(r.timestamp).toLocaleString()} | Time In: ${fmt(tIn(r))}</span></p><h3>GMP Checklist</h3>${chkTable(r)}<h3>Declared Loose Items</h3>${itemsHtml(r)}<p><b>Registration remarks:</b> ${esc(r.gmpRemarks||'—')}</p>${r.autoHold?'<div class="note">One or more GMP checklist items were not ticked. Review before allowing entry.</div>':''}`}
 function looseText(r){return r.looseItems!==undefined?r.looseItems:(r.items||[]).map(i=>i.description+' x'+i.quantity).join(', ')}
 function looseDetail(r){return Array.isArray(r.looseItemList)&&r.looseItemList.length?r.looseItemList.map(i=>`${i.item} x${i.qty} — Condition: ${i.condition||'—'} | Disposition/Control: ${i.disposition||'—'}`).join('\n'):looseText(r)}
@@ -1642,7 +1690,7 @@ const COLS=[['Face Mask','facemask'],['Head Cap','headcap'],['Rubber Boots','rub
 const fmtS=d=>new Date(d).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function weekTable(list){
 const th='style="writing-mode:vertical-rl;transform:rotate(180deg);height:110px;padding:6px 2px;text-align:left;white-space:nowrap"';
-const cell=(r,k)=>{let c=r.checks.find(x=>x.label.toLowerCase().includes(k));return c?`<td style="text-align:center;font-weight:700;color:${c.ok?'#17633d':'#b42318'}">${c.ok?'✔':'✘'}</td>`:'<td style="text-align:center">—</td>'};
+const cell=(r,k)=>{let c=r.checks.find(x=>x.label.toLowerCase().includes(k));return c?`<td style="text-align:center;font-weight:700;color:${c.na?'#64748b':(c.ok?'#17633d':'#b42318')}">${c.na?'N/A':(c.ok?'✔':'✘')}</td>`:'<td style="text-align:center">—</td>'};
 return `<div style="overflow:auto"><table style="font-size:11px;min-width:1250px"><thead><tr><th rowspan="2">Name</th>${COLS.slice(0,11).map(c=>`<th rowspan="2" ${th}>${c[0]}</th>`).join('')}<th colspan="2" style="text-align:center">Uniform</th><th rowspan="2">Time In</th><th rowspan="2">Accounted Loose Items (QTY)</th><th rowspan="2">Break Out / Break In</th><th rowspan="2">Time Out</th><th rowspan="2">Accounted Loose Items (QTY)</th><th rowspan="2">Remarks / Condition</th><th rowspan="2">Entry Decision</th><th rowspan="2">Verified By</th></tr><tr>${COLS.slice(11).map(c=>`<th ${th}>${c[0]}</th>`).join('')}</tr></thead><tbody>${list.map((r,n)=>`<tr class="${isV(r)?'viol-row':''}"><td><b>${n+1}. ${esc(r.person)}</b>${vBadge(r)}<br><span class="muted">${esc(r.agency)} • ${esc(r.area)}${shf(r)}</span></td>${COLS.map(c=>cell(r,c[1])).join('')}<td>${fmtS(tIn(r))}</td><td style="white-space:pre-wrap">${esc(looseDetail(r)||'None')}</td><td>${brkCell(r)}</td><td>${r.timeOut?fmtS(r.timeOut):'—'}</td><td style="white-space:pre-wrap">${r.timeOut&&r.timeOutItems!==undefined?esc(r.timeOutItems||'None'):'—'}</td><td>${esc([r.violation,r.gmpRemarks,r.remarks].filter(Boolean).join(' | ')||'—')}</td><td><b>${esc(r.status)}</b></td><td>${r.verifiedBy?verHtml(r,30):'—'}</td></tr>`).join('')}</tbody></table></div>`}
 $('weekDate').onchange=loadWeek;
 $('saveWeekly').onclick=()=>{let v=$('weekDate').value;if(!v){alert('Select a date in the week.');return}let k=wk(new Date(v+'T00:00:00')),list=shown().filter(r=>wk(r.timestamp)===k),name=$('weeklyName').value.trim();
@@ -1685,7 +1733,7 @@ if(!confirm('This will permanently delete ALL records, weekly reviews, Noted By 
 if((prompt('Type CLEAR to confirm.')||'').trim().toUpperCase()!=='CLEAR'){alert('Cancelled. Nothing was deleted.');return}
 records=[];weeks={};notedWeeks={};saveLocal();fetch('/api/clear',{method:'POST'}).catch(()=>{});renderRecords();alert('All records cleared.')};
 $('exportAllPdf').onclick=()=>{$('records').classList.add('hidden');$('report').classList.remove('hidden');$('reportContent').innerHTML=fullReportHtml();window.scrollTo(0,0)};
-$('exportCsv').onclick=()=>{let rows=[['Timestamp','Personnel','Company / Agency','Area','Shift','Time In','Time Out','Break Out / Break In','Loose Items at Time Out','GMP Checklist','Loose Items','Entry Decision','Violation','Remarks','Verified By','Week Covered','Weekly Reviewed By','Review Timestamp','Weekly Noted By','Noted By Position','Noted Timestamp']];shown().forEach(r=>{let w=wr(r),nt=nb(r);rows.push([new Date(r.timestamp).toLocaleString(),r.person,r.agency,r.area,r.shift||'',fmt(tIn(r)),r.timeOut?fmt(r.timeOut):'',brkText(r),r.timeOutItems||'',r.checks.map(c=>c.label+': '+(c.ok?'Checked':'Not checked')).join('; '),looseDetail(r).replace(/\n/g,'; '),r.status,r.violation||'',r.remarks||'',r.verifiedBy||'',wkLabel(wk(r.timestamp)),w?.name||'',w?new Date(w.signedAt).toLocaleString():'',nt?.name||'',nt?.dept||'',nt?new Date(nt.signedAt).toLocaleString():''])});let csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='GMP_Loose_Item_Monitoring.csv';a.click();URL.revokeObjectURL(a.href)};
+$('exportCsv').onclick=()=>{let rows=[['Timestamp','Personnel','Company / Agency','Area','Shift','Time In','Time Out','Break Out / Break In','Loose Items at Time Out','GMP Checklist','Loose Items','Entry Decision','Violation','Remarks','Verified By','Week Covered','Weekly Reviewed By','Review Timestamp','Weekly Noted By','Noted By Position','Noted Timestamp']];shown().forEach(r=>{let w=wr(r),nt=nb(r);rows.push([new Date(r.timestamp).toLocaleString(),r.person,r.agency,r.area,r.shift||'',fmt(tIn(r)),r.timeOut?fmt(r.timeOut):'',brkText(r),r.timeOutItems||'',r.checks.map(c=>c.label+': '+(c.na?'N/A':(c.ok?'Checked':'Not checked'))).join('; '),looseDetail(r).replace(/\n/g,'; '),r.status,r.violation||'',r.remarks||'',r.verifiedBy||'',wkLabel(wk(r.timestamp)),w?.name||'',w?new Date(w.signedAt).toLocaleString():'',nt?.name||'',nt?.dept||'',nt?new Date(nt.signedAt).toLocaleString():''])});let csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='GMP_Loose_Item_Monitoring.csv';a.click();URL.revokeObjectURL(a.href)};
 $('filterViolation').innerHTML='<option value="">All violations</option>'+VIOLATIONS.map(v=>`<option>${v}</option>`).join('');
 function violList(){let q=$('searchViolators').value.toLowerCase(),f=$('filterViolation').value;return records.filter(r=>r.status==='Not Permitted'&&(!f||r.violation===f)&&`${r.person} ${r.agency} ${r.area}`.toLowerCase().includes(q))}
 function renderViolators(){let l=violList(),c=VIOLATIONS.map(v=>[v,l.filter(r=>r.violation===v).length]).filter(x=>x[1]);
